@@ -8,42 +8,60 @@ TokenTrims helps developers, startups, and companies reduce their LLM API expens
 
 ---
 
-## Day 1 Status
+## Project Architecture (Separate `client/` and `server/`)
 
-Day 1 establishes the production-ready foundation for TokenTrims:
-
-- Responsive **Landing Page** (`/`) with navigation, hero section + illustrative concept preview, problem breakdown, 3-step workflow, feature roadmap previews, CTA, and footer.
-- Multi-workload **Analyzer Input Page** (`/analyze`) supporting:
-  - Multiple workload cards with Add, Remove, and Reset (with confirmation dialog).
-  - 7 AI providers (`OpenAI`, `Anthropic`, `Google Gemini`, `Mistral`, `DeepSeek`, `Groq`, `Together AI`).
-  - Maintainable placeholder model catalog (`src/constants/modelCatalog.ts`) kept strictly separate from UI components with **no invented pricing**.
-  - All 6 task types and 3 quality requirement levels.
-  - Real-time **Zod** validation with clear inline error messages (rejecting negative numbers and enforcing `0–100%` ranges).
-  - Safe **LocalStorage persistence** that hydrates before writing so saved drafts are never overwritten on reload.
-  - Loading skeleton and empty state handling.
-  - Input volume summary (requests and token counts only — no cost calculations yet).
-- **Firebase Web SDK & Firestore architecture** (`src/lib/firebase.ts`, `src/lib/firestore.ts`) with singleton initialization and graceful handling of missing environment variables.
-- **Recharts** installed and ready for upcoming dashboard visualizations.
-
-### Intentionally Deferred (Not Implemented on Day 1)
-
-LLM API integration, plain-English AI workload extraction, verified model pricing & cost calculation engine, optimization recommendations, email/lead capture, public shareable reports, and analytics charts.
+```text
+TokenTrims/
+  client/                 # Next.js 16 (App Router) frontend + Firebase Web SDK
+    src/
+      app/                # Routes: / and /analyze
+      components/         # layout/, landing/, workload/, ui/
+      constants/          # providers.ts, modelCatalog.ts (placeholder catalog)
+      hooks/              # useWorkloads.ts (hydration-safe LocalStorage hook)
+      lib/                # firebase.ts, firestore.ts, validation.ts, utils.ts
+      types/              # workload.ts
+    public/
+    .env.example          # Template only (copy to client/.env.local)
+    package.json
+  server/                 # Express + TypeScript backend API foundation
+    src/
+      config/             # env.ts (Zod-validated), firebase.ts (Admin SDK placeholder)
+      middleware/         # errorHandler.ts
+      routes/             # index.ts, health.ts (GET /api/health)
+      index.ts            # Express app entry point
+    .env.example          # Template only (copy to server/.env)
+    package.json
+  package.json            # Root convenience scripts for both workspaces
+  ARCHITECTURE.md
+  BUILD_LOG.md
+```
 
 ---
 
-## Tech Stack
+## Day 1 Status
 
-| Layer | Technology |
-| --- | --- |
-| Framework | Next.js `16.5.3` (App Router, Turbopack) |
-| UI Library | React `19.3.1` |
-| Language | TypeScript `5` |
-| Styling | Tailwind CSS `4.3.3` |
-| Components | shadcn/ui pattern + Radix UI primitives |
-| Icons | Lucide React `1.94.0` |
-| Validation | Zod `4.6.7` |
-| Database SDK | Firebase Web SDK `13.5.1` (Firestore modular SDK) |
-| Charts (upcoming) | Recharts `3.11.3` |
+### Client (`client/`)
+- Responsive **Landing Page** (`/`) with navigation, hero section + illustrative concept preview, problem breakdown, 3-step workflow, feature roadmap previews, CTA, and footer.
+- Multi-workload **Analyzer Input Page** (`/analyze`) supporting:
+  - Multiple workload cards with Add, Remove, and Reset (confirmation dialog).
+  - 7 AI providers (`OpenAI`, `Anthropic`, `Google Gemini`, `Mistral`, `DeepSeek`, `Groq`, `Together AI`).
+  - Maintainable placeholder model catalog (`client/src/constants/modelCatalog.ts`) with **no invented pricing**.
+  - All 6 task types and 3 quality requirement levels.
+  - Real-time **Zod** validation rejecting negative counts and enforcing `0–100%` ranges.
+  - Hydration-safe **LocalStorage persistence** (`useSyncExternalStore`) preventing overwrites on reload.
+  - Loading skeleton, empty state, and volume-only summary bar (no cost calculations yet).
+- **Firebase Web SDK & Firestore architecture** (`client/src/lib/firebase.ts`, `client/src/lib/firestore.ts`) with singleton initialization and graceful missing-env fallback.
+- **Recharts** installed for upcoming dashboard visualizations.
+
+### Server (`server/`)
+- Standalone **Express + TypeScript** API server foundation.
+- Zod-validated environment configuration (`server/src/config/env.ts`).
+- CORS configured to allow the client origin (`CLIENT_ORIGIN`, default `http://localhost:3000`).
+- Health check endpoint: `GET /api/health`.
+- Placeholder server Firebase config module ready for future Firebase Admin SDK integration.
+
+### Intentionally Deferred (Not Implemented on Day 1)
+LLM API integration, plain-English AI workload extraction, verified model pricing & cost calculation engine, optimization recommendations, email/lead capture, public shareable reports, and analytics charts.
 
 ---
 
@@ -58,19 +76,17 @@ cd TokenTrims
 
 ### 2. Install dependencies
 
+Install dependencies for both `client/` and `server/`:
+
 ```bash
-npm install
+npm --prefix client install
+npm --prefix server install
 ```
 
 ### 3. Configure environment variables
 
-Copy `.env.example` to `.env.local`:
-
-```bash
-cp .env.example .env.local
-```
-
-Fill in your Firebase project credentials in `.env.local`:
+#### Client (`client/.env.local`)
+Copy `client/.env.example` to `client/.env.local` and add your Firebase Web SDK credentials:
 
 ```env
 NEXT_PUBLIC_FIREBASE_API_KEY=your_firebase_api_key
@@ -81,62 +97,55 @@ NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=your_messaging_sender_id
 NEXT_PUBLIC_FIREBASE_APP_ID=your_firebase_app_id
 ```
 
-> **Note:** The Day 1 app runs cleanly even before `.env.local` is populated. Firebase initializes gracefully only when all required variables contain non-placeholder values. Never commit `.env.local`.
+#### Server (`server/.env`)
+Copy `server/.env.example` to `server/.env`:
+
+```env
+PORT=5000
+NODE_ENV=development
+CLIENT_ORIGIN=http://localhost:3000
+FIREBASE_PROJECT_ID=your_project_id
+```
+
+> **Security:** Never commit `client/.env.local`, `server/.env`, or real credentials. Only `.env.example` placeholder templates are tracked in Git.
 
 ### 4. Run locally
 
-```bash
-npm run dev
-```
+Start the client and server in separate terminals from the repository root:
 
-Open [http://localhost:3000](http://localhost:3000) for the landing page and [http://localhost:3000/analyze](http://localhost:3000/analyze) for the workload input workspace.
+```bash
+# Terminal 1 — Next.js frontend (http://localhost:3000)
+npm run dev:client
+
+# Terminal 2 — Express API server (http://localhost:5000)
+npm run dev:server
+```
 
 ---
 
-## Available Scripts
+## Available Scripts (from root)
 
 | Command | Description |
 | --- | --- |
-| `npm run dev` | Start the Next.js development server |
-| `npm run build` | Build the application for production |
-| `npm run start` | Start the production server |
-| `npm run lint` | Run ESLint checks |
-| `npx tsc --noEmit` | Run strict TypeScript type checking |
+| `npm run dev:client` | Start the Next.js client (`http://localhost:3000`) |
+| `npm run dev:server` | Start the Express server (`http://localhost:5000`) |
+| `npm run build` | Build both `client/` and `server/` |
+| `npm run build:client` | Production build for `client/` |
+| `npm run build:server` | TypeScript compile for `server/` |
+| `npm run lint` | Run client ESLint and server typecheck |
+| `npm run start:client` | Start production Next.js client |
+| `npm run start:server` | Start compiled Express server |
 
 ---
 
-## Project Structure
+## Tech Stack
 
-```text
-src/
-  app/
-    page.tsx              # Landing page
-    analyze/
-      page.tsx            # Multi-workload input workspace
-    layout.tsx            # Root layout & Geist fonts
-    globals.css           # Tailwind CSS v4 theme & design tokens
-  components/
-    layout/               # Logo, responsive Navbar, Footer
-    landing/              # Hero, ProblemSection, HowItWorks, FeaturesSection, CTASection
-    workload/             # WorkloadForm, WorkloadCard, ProviderSelect
-    ui/                   # Reusable shadcn/ui-style primitives
-  constants/
-    providers.ts          # Provider definitions, task types, quality options
-    modelCatalog.ts       # Replaceable placeholder model catalog (no pricing yet)
-  hooks/
-    useWorkloads.ts       # Hydration-safe LocalStorage state & CRUD helpers
-  lib/
-    firebase.ts           # Singleton Firebase app & Firestore initialization
-    firestore.ts          # Typed Firestore collection references (ready for later days)
-    validation.ts         # Zod schemas & per-field error mapping
-    utils.ts              # Class merging & number formatting helpers
-  types/
-    workload.ts           # Shared TypeScript domain types
-```
+- **Client:** Next.js `16.5.3` (App Router, Turbopack), React `19.3.1`, TypeScript `5`, Tailwind CSS `4.3.3`, shadcn/ui pattern + Radix UI, Lucide React `1.94.0`, Zod `4.6.7`, Firebase Web SDK `13.5.1`, Recharts `3.11.3`.
+- **Server:** Node.js, Express, TypeScript, Zod, CORS, dotenv, `tsx`.
 
 ---
 
 ## Documentation
 
-- [ARCHITECTURE.md](./ARCHITECTURE.md) — Frontend architecture, data flow, Firebase design, and roadmap.
+- [ARCHITECTURE.md](./ARCHITECTURE.md) — Separate client/server architecture, data flow, Firebase design, and roadmap.
 - [BUILD_LOG.md](./BUILD_LOG.md) — Daily engineering progress log.
