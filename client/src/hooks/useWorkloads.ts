@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import { getDefaultModelId } from "@/constants/modelCatalog";
+import { getDefaultModelId, resolveModelId } from "@/constants/modelCatalog";
 import {
   validateAllWorkloads,
   workloadsArraySchema,
   type WorkloadFieldErrors,
 } from "@/lib/validation";
-import type { WorkloadEntry } from "@/types/workload";
+import type { ExtractableFieldKey, WorkloadEntry } from "@/types/workload";
 
 const STORAGE_KEY = "tokentrims:workloads:v1";
 
@@ -24,13 +24,14 @@ export function createDefaultWorkload(index = 1): WorkloadEntry {
     label: `Workload ${index}`,
     providerId: "openai",
     modelId: getDefaultModelId("openai"),
-    requestsPerMonth: 10000,
-    avgInputTokens: 800,
-    avgOutputTokens: 300,
+    requestsPerMonth: 40000,
+    avgInputTokens: 1200,
+    avgOutputTokens: 350,
     taskType: "chat",
     qualityRequirement: "good-enough-is-fine",
-    repeatedPrefixPct: 0,
+    repeatedPrefixPct: 40,
     batchablePct: 0,
+    source: "manual",
   };
 }
 
@@ -61,6 +62,13 @@ function emitChange() {
   }
 }
 
+function normalizeLoadedWorkloads(rawWorkloads: WorkloadEntry[]): WorkloadEntry[] {
+  return rawWorkloads.map((w) => ({
+    ...w,
+    modelId: resolveModelId(w.providerId, w.modelId),
+  }));
+}
+
 function readFromStorage(): WorkloadsSnapshot {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -68,10 +76,11 @@ function readFromStorage(): WorkloadsSnapshot {
       const parsed: unknown = JSON.parse(raw);
       const validated = workloadsArraySchema.safeParse(parsed);
       if (validated.success) {
+        const normalized = normalizeLoadedWorkloads(validated.data);
         return {
           isHydrated: true,
-          workloads: validated.data,
-          errorsById: validateAllWorkloads(validated.data),
+          workloads: normalized,
+          errorsById: validateAllWorkloads(normalized),
           storageError: null,
           lastSavedAt: null,
           version: 0,
@@ -196,6 +205,10 @@ export function useWorkloads() {
     commitSnapshot(current.filter((item) => item.id !== id));
   }, []);
 
+  const replaceWorkloads = useCallback((nextWorkloads: WorkloadEntry[]) => {
+    commitSnapshot(nextWorkloads, true);
+  }, []);
+
   const updateWorkload = useCallback(
     <K extends keyof WorkloadEntry>(
       id: string,
@@ -206,7 +219,15 @@ export function useWorkloads() {
       const nextList = current.map((item) => {
         if (item.id !== id) return item;
         const updated: WorkloadEntry = { ...item, [field]: value };
-        // Keep model selection synchronized when provider changes.
+
+        // Clear AI-inferred indicator once user manually edits the field
+        if (updated.inferredFields && field in updated.inferredFields) {
+          const nextInferred = { ...updated.inferredFields };
+          delete nextInferred[field as ExtractableFieldKey];
+          updated.inferredFields = nextInferred;
+        }
+
+        // Keep model selection synchronized when provider changes
         if (field === "providerId") {
           updated.modelId = getDefaultModelId(value as WorkloadEntry["providerId"]);
         }
@@ -238,6 +259,7 @@ export function useWorkloads() {
     resetVersion: snapshot.version,
     addWorkload,
     removeWorkload,
+    replaceWorkloads,
     updateWorkload,
     validateAll,
     resetWorkloads,

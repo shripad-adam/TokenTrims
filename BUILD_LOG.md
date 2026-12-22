@@ -25,3 +25,36 @@
 - PowerShell 5.1 does not accept `&&` chaining; used `;` with explicit `$?` checks where needed.
 
 **Tomorrow:** AI workload extraction and form improvements.
+
+---
+
+## Day 2 — 2026-12-22
+
+**Hours worked:** 4 Hours
+
+**Shipped today:**
+- Replaced Day 1 placeholder model catalog with a centralized, verified pricing database (`client/src/data/modelPricing.ts`) covering 7 providers (`OpenAI`, `Anthropic`, `Google Gemini`, `Mistral`, `DeepSeek`, `Groq`, `Together AI`) and 24 models with official input/output/cache/batch rates, `null` for unpublished values, official URLs, and verification date `2026-12-22`.
+- Built the complete modular deterministic cost calculation engine under `client/src/lib/cost-engine/`:
+  - `calculateCurrentCost.ts` (baseline input/output/total cost & token totals)
+  - `calculateModelDowngrade.ts` (task-specific quality tiers, top 3 eligible alternatives with trade-off explanations)
+  - `calculateCachingSavings.ts` (actual provider cache read/write rates, hit-rate assumption disclosure)
+  - `calculateBatchSavings.ts` (official 24h Batch API rates, stacking vs. mutual exclusivity enforcement)
+  - `calculateRoutingSavings.ts` (configurable simple/complex split strictly on remaining immediate non-batch traffic)
+  - `calculateCommittedCapacity.ts` (hypothetical flat 20% assignment assumption `× 0.80`)
+  - `calculateOptimizedCost.ts` (sequential anti-double-counting pipeline returning `annualSavings = monthlySavings × 12`)
+- Implemented server-side plain-English AI workload extraction at `POST /api/extract` (`client/src/app/api/extract/route.ts`) with configurable OpenAI-compatible provider env vars (`LLM_API_KEY`, `LLM_MODEL`, `LLM_API_BASE_URL`), 25-second timeout via `AbortController`, strict Zod validation (`client/src/lib/ai/extractionSchema.ts`), `null` unknown values, and `inferredFields` tracking.
+- Added server-side security protections (`client/src/lib/ai/security.ts`): 4,000-character max input cap, per-client sliding-window rate limit (10 req/min), and atomic `$5.00/day` LLM API spending cap reservation to guard against concurrent budget overshoot.
+- Integrated full end-to-end UI on `/analyze`: `AIExtractorPanel` (with example filler and graceful manual fallback), amber `"AI-inferred"` badges on `WorkloadCard` and `ProviderSelect`, confirmation gate before running calculations, and `OptimizationResults` with **Recharts** bar charts (sequential spend reduction + incremental savings by lever), live routing split slider, committed capacity toggle, per-workload stage tables, top 3 model alternatives, and disclosures.
+- Added Vitest test suites (`costEngine.test.ts` and `extraction.test.ts`) covering 15 automated tests across math, edge cases, schema validation, rate limiting, and atomic budget cap behavior.
+- Added Day 2 documentation: `PROMPTS.md`, `MODEL_TIERS.md`, `PRICING_SOURCES.md`, `TESTS.md`, and updated `README.md`, `ARCHITECTURE.md`, and `BUILD_LOG.md`.
+
+**Learned:**
+- Enforcing mutual exclusivity between Batch API and prompt caching when provider stacking isn't documented prevents inflating projected savings.
+- Running synchronous budget reservation before `await fetch(...)` in Node.js guarantees concurrent requests cannot race past the daily `$5.00` cap.
+- `vitest@5` requires `@types/node@^22`, whereas the Next.js client workspace pins `@types/node@^20`; using `vitest@3` keeps peer dependencies clean.
+
+**Stuck on:**
+- Groq lists Meta Llama models under Enterprise/Contact Sales without public per-token rates; used Groq's published self-serve `openai/gpt-oss-120b` and `openai/gpt-oss-20b` rates instead and documented it transparently.
+- `gemini-4-hydrogen` output token rate was not independently verified in official search output; stored as `null` and excluded from downgrade totals rather than guessing.
+
+**Tomorrow:** Persist saved optimization reports to Firestore, add shareable report links, and expand end-to-end browser verification.

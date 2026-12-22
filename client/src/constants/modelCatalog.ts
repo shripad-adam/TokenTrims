@@ -1,183 +1,52 @@
+import { MODEL_PRICING, getModelPricing } from "@/data/modelPricing";
 import type { ModelCatalogEntry, ProviderId } from "@/types/workload";
 
 /**
- * Maintainable placeholder model catalog (Day 1).
- *
- * IMPORTANT:
- * - Pricing is intentionally set to `null` — no rates or unverified capabilities
- *   are invented here.
- * - Model entries are structured as replaceable placeholder slots so verified
- *   provider model IDs, context limits, and live pricing can be plugged in
- *   during subsequent development days without modifying UI components.
+ * Maintainable model catalog derived from the verified `modelPricing.ts` database.
+ * Keeps pricing data strictly decoupled from UI components and calculation logic.
  */
-export const MODEL_CATALOG: readonly ModelCatalogEntry[] = [
-  // OpenAI placeholders
-  {
-    id: "openai-flagship-placeholder",
-    providerId: "openai",
-    displayName: "OpenAI — Frontier / Flagship Tier (Placeholder)",
-    placeholderTier: "flagship-slot",
-    isPlaceholder: true,
-    pricing: null,
-    note: "Verified model ID and pricing to be added in Day 2–3 catalog sync.",
-  },
-  {
-    id: "openai-balanced-placeholder",
-    providerId: "openai",
-    displayName: "OpenAI — Balanced / Standard Tier (Placeholder)",
-    placeholderTier: "balanced-slot",
-    isPlaceholder: true,
-    pricing: null,
-    note: "Verified model ID and pricing to be added in Day 2–3 catalog sync.",
-  },
-  {
-    id: "openai-lightweight-placeholder",
-    providerId: "openai",
-    displayName: "OpenAI — Lightweight / Mini Tier (Placeholder)",
-    placeholderTier: "lightweight-slot",
-    isPlaceholder: true,
-    pricing: null,
-    note: "Verified model ID and pricing to be added in Day 2–3 catalog sync.",
-  },
+export const MODEL_CATALOG: readonly ModelCatalogEntry[] = MODEL_PRICING.map(
+  (pricing) => ({
+    id: pricing.modelId,
+    providerId: pricing.providerId,
+    displayName: pricing.displayName,
+    category: pricing.category,
+    isPlaceholder: false,
+    pricing,
+    note: pricing.notes,
+  })
+);
 
-  // Anthropic placeholders
-  {
-    id: "anthropic-flagship-placeholder",
-    providerId: "anthropic",
-    displayName: "Anthropic — Frontier / Opus-class Tier (Placeholder)",
-    placeholderTier: "flagship-slot",
-    isPlaceholder: true,
-    pricing: null,
-    note: "Verified model ID and pricing to be added in Day 2–3 catalog sync.",
-  },
-  {
-    id: "anthropic-balanced-placeholder",
-    providerId: "anthropic",
-    displayName: "Anthropic — Balanced / Sonnet-class Tier (Placeholder)",
-    placeholderTier: "balanced-slot",
-    isPlaceholder: true,
-    pricing: null,
-    note: "Verified model ID and pricing to be added in Day 2–3 catalog sync.",
-  },
-  {
-    id: "anthropic-lightweight-placeholder",
-    providerId: "anthropic",
-    displayName: "Anthropic — Lightweight / Haiku-class Tier (Placeholder)",
-    placeholderTier: "lightweight-slot",
-    isPlaceholder: true,
-    pricing: null,
-    note: "Verified model ID and pricing to be added in Day 2–3 catalog sync.",
-  },
+/**
+ * Maps legacy Day 1 placeholder IDs persisted in browser LocalStorage
+ * to their verified Day 2 counterparts so upgrades never break existing drafts.
+ */
+const LEGACY_PLACEHOLDER_MAP: Record<string, string> = {
+  "openai-flagship-placeholder": "gpt-6.3-astra",
+  "openai-balanced-placeholder": "gpt-6.2-sol",
+  "openai-lightweight-placeholder": "gpt-6-luna",
+  "anthropic-flagship-placeholder": "claude-opus-5-5",
+  "anthropic-balanced-placeholder": "claude-sonnet-5-5",
+  "anthropic-lightweight-placeholder": "claude-haiku-5-5",
+  "gemini-flagship-placeholder": "gemini-4-carbon",
+  "gemini-balanced-placeholder": "gemini-4-neon",
+  "gemini-lightweight-placeholder": "gemini-3.1-pro",
+  "mistral-flagship-placeholder": "magistral-medium",
+  "mistral-lightweight-placeholder": "mistral-5-flash",
+  "deepseek-chat-placeholder": "deepseek-flash",
+  "deepseek-reasoning-placeholder": "deepseek-v4-pro",
+  "groq-large-open-placeholder": "openai/gpt-oss-120b",
+  "groq-small-open-placeholder": "openai/gpt-oss-20b",
+  "together-large-open-placeholder": "meta-llama/Llama-3.3-70B-Instruct",
+  "together-small-open-placeholder": "meta-llama/Llama-3.1-8B-Instruct",
+};
 
-  // Google Gemini placeholders
-  {
-    id: "gemini-flagship-placeholder",
-    providerId: "google-gemini",
-    displayName: "Google Gemini — Pro-class Tier (Placeholder)",
-    placeholderTier: "flagship-slot",
-    isPlaceholder: true,
-    pricing: null,
-    note: "Verified model ID and pricing to be added in Day 2–3 catalog sync.",
-  },
-  {
-    id: "gemini-balanced-placeholder",
-    providerId: "google-gemini",
-    displayName: "Google Gemini — Flash-class Tier (Placeholder)",
-    placeholderTier: "balanced-slot",
-    isPlaceholder: true,
-    pricing: null,
-    note: "Verified model ID and pricing to be added in Day 2–3 catalog sync.",
-  },
-  {
-    id: "gemini-lightweight-placeholder",
-    providerId: "google-gemini",
-    displayName: "Google Gemini — Lite Tier (Placeholder)",
-    placeholderTier: "lightweight-slot",
-    isPlaceholder: true,
-    pricing: null,
-    note: "Verified model ID and pricing to be added in Day 2–3 catalog sync.",
-  },
-
-  // Mistral placeholders
-  {
-    id: "mistral-flagship-placeholder",
-    providerId: "mistral",
-    displayName: "Mistral — Large-class Tier (Placeholder)",
-    placeholderTier: "flagship-slot",
-    isPlaceholder: true,
-    pricing: null,
-    note: "Verified model ID and pricing to be added in Day 2–3 catalog sync.",
-  },
-  {
-    id: "mistral-lightweight-placeholder",
-    providerId: "mistral",
-    displayName: "Mistral — Small-class Tier (Placeholder)",
-    placeholderTier: "lightweight-slot",
-    isPlaceholder: true,
-    pricing: null,
-    note: "Verified model ID and pricing to be added in Day 2–3 catalog sync.",
-  },
-
-  // DeepSeek placeholders
-  {
-    id: "deepseek-chat-placeholder",
-    providerId: "deepseek",
-    displayName: "DeepSeek — General Chat Tier (Placeholder)",
-    placeholderTier: "balanced-slot",
-    isPlaceholder: true,
-    pricing: null,
-    note: "Verified model ID and pricing to be added in Day 2–3 catalog sync.",
-  },
-  {
-    id: "deepseek-reasoning-placeholder",
-    providerId: "deepseek",
-    displayName: "DeepSeek — Reasoning Tier (Placeholder)",
-    placeholderTier: "flagship-slot",
-    isPlaceholder: true,
-    pricing: null,
-    note: "Verified model ID and pricing to be added in Day 2–3 catalog sync.",
-  },
-
-  // Groq placeholders (hosted open-weight)
-  {
-    id: "groq-large-open-placeholder",
-    providerId: "groq",
-    displayName: "Groq — Large Open-Weight Model (Placeholder)",
-    placeholderTier: "open-weight-slot",
-    isPlaceholder: true,
-    pricing: null,
-    note: "Hosted open-weight slot. Verified model ID and pricing pending.",
-  },
-  {
-    id: "groq-small-open-placeholder",
-    providerId: "groq",
-    displayName: "Groq — Compact Open-Weight Model (Placeholder)",
-    placeholderTier: "lightweight-slot",
-    isPlaceholder: true,
-    pricing: null,
-    note: "Hosted open-weight slot. Verified model ID and pricing pending.",
-  },
-
-  // Together AI placeholders (hosted open-weight)
-  {
-    id: "together-large-open-placeholder",
-    providerId: "together-ai",
-    displayName: "Together AI — Large Open-Weight Model (Placeholder)",
-    placeholderTier: "open-weight-slot",
-    isPlaceholder: true,
-    pricing: null,
-    note: "Hosted open-weight slot. Verified model ID and pricing pending.",
-  },
-  {
-    id: "together-small-open-placeholder",
-    providerId: "together-ai",
-    displayName: "Together AI — Compact Open-Weight Model (Placeholder)",
-    placeholderTier: "lightweight-slot",
-    isPlaceholder: true,
-    pricing: null,
-    note: "Hosted open-weight slot. Verified model ID and pricing pending.",
-  },
-] as const;
+export function resolveModelId(providerId: ProviderId, modelId: string): string {
+  if (getModelPricing(modelId)) return modelId;
+  const mapped = LEGACY_PLACEHOLDER_MAP[modelId];
+  if (mapped && getModelPricing(mapped)) return mapped;
+  return getDefaultModelId(providerId);
+}
 
 export function getModelsForProvider(providerId: ProviderId): ModelCatalogEntry[] {
   return MODEL_CATALOG.filter((model) => model.providerId === providerId);

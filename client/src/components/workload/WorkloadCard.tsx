@@ -32,6 +32,7 @@ interface NumericFieldProps {
   suffix?: string;
   hint?: string;
   error?: string;
+  inferred?: boolean;
   min?: number;
   max?: number;
   step?: number;
@@ -50,6 +51,7 @@ function NumericField({
   suffix,
   hint,
   error,
+  inferred = false,
   min,
   max,
   step = 1,
@@ -86,7 +88,14 @@ function NumericField({
 
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor={id}>{label}</Label>
+        {inferred && (
+          <Badge variant="amber" className="px-2 py-0 text-[10px]">
+            AI-inferred
+          </Badge>
+        )}
+      </div>
       <div className="relative">
         <Input
           id={id}
@@ -147,6 +156,9 @@ export function WorkloadCard({
 }: WorkloadCardProps) {
   const provider = PROVIDER_BY_ID[workload.providerId];
   const hasErrors = Object.keys(errors).length > 0;
+  const inferred = workload.inferredFields ?? {};
+  const inferredCount = Object.values(inferred).filter(Boolean).length;
+
   const safeRequests = Number.isFinite(workload.requestsPerMonth)
     ? Math.max(0, workload.requestsPerMonth)
     : 0;
@@ -164,7 +176,9 @@ export function WorkloadCard({
       className={
         hasErrors
           ? "border-rose-300 shadow-[0_1px_3px_rgba(225,29,72,0.08)] transition-colors"
-          : "border-slate-200/90 transition-colors hover:border-slate-300"
+          : inferredCount > 0
+            ? "border-amber-200 transition-colors hover:border-amber-300"
+            : "border-slate-200/90 transition-colors hover:border-slate-300"
       }
     >
       <CardHeader className="pb-4">
@@ -194,6 +208,11 @@ export function WorkloadCard({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {inferredCount > 0 && (
+              <Badge variant="amber" className="text-[11px]">
+                {inferredCount} AI-inferred
+              </Badge>
+            )}
             <Badge variant="outline" className="font-mono text-[11px]">
               {provider.shortName}
             </Badge>
@@ -225,6 +244,8 @@ export function WorkloadCard({
           modelId={workload.modelId}
           providerError={errors.providerId}
           modelError={errors.modelId}
+          providerInferred={Boolean(inferred.providerId)}
+          modelInferred={Boolean(inferred.modelId)}
           onProviderChange={(val) => onUpdate(workload.id, "providerId", val)}
           onModelChange={(val) => onUpdate(workload.id, "modelId", val)}
         />
@@ -237,6 +258,7 @@ export function WorkloadCard({
             value={workload.requestsPerMonth}
             min={0}
             step={1}
+            inferred={Boolean(inferred.requestsPerMonth)}
             hint="Estimated monthly API calls."
             error={errors.requestsPerMonth}
             onChange={(val) => onUpdate(workload.id, "requestsPerMonth", val)}
@@ -247,6 +269,7 @@ export function WorkloadCard({
             value={workload.avgInputTokens}
             min={0}
             step={1}
+            inferred={Boolean(inferred.avgInputTokens)}
             hint="System prompt + user input + context."
             error={errors.avgInputTokens}
             onChange={(val) => onUpdate(workload.id, "avgInputTokens", val)}
@@ -257,6 +280,7 @@ export function WorkloadCard({
             value={workload.avgOutputTokens}
             min={0}
             step={1}
+            inferred={Boolean(inferred.avgOutputTokens)}
             hint="Average generated response tokens."
             error={errors.avgOutputTokens}
             onChange={(val) => onUpdate(workload.id, "avgOutputTokens", val)}
@@ -266,7 +290,14 @@ export function WorkloadCard({
         {/* Task Type & Quality Requirement */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor={`${workload.id}-task`}>Task Type</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor={`${workload.id}-task`}>Task Type</Label>
+              {inferred.taskType && (
+                <Badge variant="amber" className="px-2 py-0 text-[10px]">
+                  AI-inferred
+                </Badge>
+              )}
+            </div>
             <Select
               value={workload.taskType}
               onValueChange={(val) =>
@@ -302,7 +333,14 @@ export function WorkloadCard({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor={`${workload.id}-quality`}>Quality Requirement</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor={`${workload.id}-quality`}>Quality Requirement</Label>
+              {inferred.qualityRequirement && (
+                <Badge variant="amber" className="px-2 py-0 text-[10px]">
+                  AI-inferred
+                </Badge>
+              )}
+            </div>
             <Select
               value={workload.qualityRequirement}
               onValueChange={(val) =>
@@ -357,6 +395,7 @@ export function WorkloadCard({
               min={0}
               max={100}
               step={1}
+              inferred={Boolean(inferred.repeatedPrefixPct)}
               hint="Share of input tokens repeated across calls (system prompts, docs)."
               error={errors.repeatedPrefixPct}
               onChange={(val) => onUpdate(workload.id, "repeatedPrefixPct", val)}
@@ -369,6 +408,7 @@ export function WorkloadCard({
               min={0}
               max={100}
               step={1}
+              inferred={Boolean(inferred.batchablePct)}
               hint="Share of traffic eligible for asynchronous batch processing."
               error={errors.batchablePct}
               onChange={(val) => onUpdate(workload.id, "batchablePct", val)}

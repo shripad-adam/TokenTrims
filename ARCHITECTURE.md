@@ -1,88 +1,78 @@
-# TokenTrims — System Architecture
+# TokenTrims — Architecture Overview
 
-TokenTrims is organized into two independent workspaces at the repository root:
-
-- **`client/`** — Next.js App Router frontend (UI, Zod form validation, LocalStorage draft persistence, Firebase Web SDK config).
-- **`server/`** — Express + TypeScript backend API (Day 1 foundation with Zod-validated config, CORS, error middleware, and `GET /api/health`).
+**Milestone:** Day 2 — AI Integration and Complete Cost Optimization Engine  
+**Last Updated:** 2026-12-22
 
 ---
 
-## 1. Client Architecture (`client/`)
+## 1. System Architecture
 
-- **Server Components by default:** The landing page (`client/src/app/page.tsx`) and `/analyze` shell (`client/src/app/analyze/page.tsx`) render statically/on the server.
-- **Targeted Client Components:** Only interactive modules carry `"use client"`:
-  - `Navbar.tsx` (responsive mobile menu toggle).
-  - `WorkloadForm.tsx`, `WorkloadCard.tsx`, `ProviderSelect.tsx` (multi-workload editor, Radix Select/Dialog controls, inline validation).
-  - `useWorkloads.ts` (browser `localStorage` persistence via `useSyncExternalStore`).
-- **Separation of concerns:**
-  - Domain types: `client/src/types/workload.ts`.
-  - Providers, task types, quality levels, and placeholder models: `client/src/constants/`.
-  - Validation schemas: `client/src/lib/validation.ts` (Zod).
-  - UI primitives: `client/src/components/ui/` (shadcn/ui pattern).
-
----
-
-## 2. Server Architecture (`server/`)
-
-```text
-server/src/
-  config/
-    env.ts                # dotenv + Zod runtime env validation
-    firebase.ts           # Admin SDK readiness placeholder
-  middleware/
-    errorHandler.ts       # JSON 404 & centralized error handler
-  routes/
-    health.ts             # GET /api/health
-    index.ts              # /api router mount point
-  index.ts                # Express app factory & listener
-```
-
-- Runs independently on `PORT` (default `5000`).
-- CORS restricts browser access to `CLIENT_ORIGIN` (default `http://localhost:3000`).
-- Structured JSON responses and centralized error handling.
-
----
-
-## 3. Workload Form Data Flow (`client/`)
-
-```text
-Browser LocalStorage ("tokentrims:workloads:v1")
-        │
-        ▼ (lazy client snapshot via useSyncExternalStore)
-useWorkloads() hook ──► workloadsArraySchema.safeParse()
-        │
-        ▼
-WorkloadForm ──► Volume-Only Summary Cards (no pricing yet)
-        │
-        ▼
-WorkloadCard (1..N)
-  ├── ProviderSelect ──► filters MODEL_CATALOG by providerId
-  ├── NumericField   ──► preserves raw draft string alongside Zod errors
-  └── Task / Quality / Optimization Signals (0–100%)
-        │
-        ▼
-updateWorkload() ──► syncs modelId when providerId changes
-                 ──► validateAllWorkloads() (Zod)
-                 ──► skips LocalStorage write if any numeric field is NaN
-                 ──► persists finite state and emits snapshot update
+```mermaid
+flowchart TD
+    User["User (/analyze)"] --> AI["AIExtractorPanel (Plain English)"]
+    AI -->|"POST /api/extract"| Route["Next.js Server Route Handler"]
+    Route --> Sec["Security Layer: Length Cap + Rate Limit + Atomic $5/day Cap"]
+    Sec --> LLM["Configurable OpenAI-Compatible LLM API"]
+    LLM -->|"Raw JSON"| Zod["Zod Validation (extractionOutputSchema)"]
+    Zod -->|"Validated Nullable Workloads"| Review["Editable Workload Cards (AI-inferred badges)"]
+    User -->|"Manual Entry"| Review
+    Review -->|"User Clicks Confirm"| Engine["Deterministic TypeScript Cost Engine"]
+    Pricing["src/data/modelPricing.ts (24 verified models, 7 providers)"] --> Engine
+    Engine --> Results["OptimizationResults (KPIs + Recharts + Alternatives)"]
+    Review --> LS["Browser LocalStorage Draft"]
+    Results -.-> FB["Firebase Firestore (Planned Report Persistence)"]
 ```
 
 ---
 
-## 4. Firebase Integration
+## 2. Key Modules (Client Workspace)
 
-- **Client (`client/src/lib/firebase.ts` & `client/src/lib/firestore.ts`):**
-  - Reads `NEXT_PUBLIC_FIREBASE_*` from `client/.env.local` (gitignored).
-  - Initializes Firebase Web SDK **at most once** and returns `null` safely when env vars are missing or contain template placeholders.
-  - Declares planned collections (`optimizationReports`, `leads`) without exposing public write operations on Day 1.
-- **Server (`server/src/config/firebase.ts`):**
-  - Placeholder module for planned **Firebase Admin SDK** integration so future report writes and lead capture happen behind server-side validation and security controls.
+| Path | Responsibility |
+| --- | --- |
+| `client/src/data/modelPricing.ts` | Centralized verified pricing database (7 providers, 24 models). Strictly decoupled from calculation logic. |
+| `client/src/constants/modelCatalog.ts` | Adapter mapping `MODEL_PRICING` to UI dropdowns + legacy Day 1 placeholder ID migration. |
+| `client/src/lib/cost-engine/` | Pure deterministic TypeScript engine: `calculateCurrentCost`, `calculateModelDowngrade`, `calculateCachingSavings`, `calculateBatchSavings`, `calculateRoutingSavings`, `calculateCommittedCapacity`, `calculateOptimizedCost`. |
+| `client/src/lib/ai/prompts.ts` | System prompt and user prompt template enforcing `null` unknown values and zero math. |
+| `client/src/lib/ai/extractionSchema.ts` | Zod validation schemas for API request and structured LLM output + `convertExtractedToWorkloads()`. |
+| `client/src/lib/ai/security.ts` | Max input length, per-IP rate limiter, atomic daily `$5.00` spend cap reservation/settlement, fence stripping. |
+| `client/src/app/api/extract/route.ts` | Server-side API route keeping `LLM_API_KEY` private, with 25s timeout and safe error handling. |
+| `client/src/components/workload/AIExtractorPanel.tsx` | Plain-English textarea, example button, extraction button, error fallback preserving description. |
+| `client/src/components/workload/WorkloadCard.tsx` | Editable workload form card with inline Zod errors and amber `AI-inferred` badges. |
+| `client/src/components/results/OptimizationResults.tsx` | KPI cards, Recharts sequential waterfall & lever charts, live routing/committed controls, top 3 alternatives table, disclosures. |
+| `client/src/lib/firebase.ts` & `firestore.ts` | Firebase Web SDK singleton and typed Firestore collection accessors (no auth required for analysis). |
 
 ---
 
-## 5. Planned Modules (Upcoming Development Days)
+## 3. Sequential Anti-Double-Counting Pipeline
 
-1. **AI Workload Extraction (`server/src/routes/extract.ts`):** Plain-English workload parser calling a configured LLM API with strict Zod-validated structured JSON output.
-2. **Verified Model Catalog & Cost Engine (`server/src/services/`):** Replace placeholder `MODEL_CATALOG` entries (`pricing: null`) with verified rate cards and compute baseline, caching, batch, and routing savings server-side.
-3. **Report Storage & Sharing (`server/src/routes/reports.ts`):** Persist optimization reports in Firestore and render shareable `/reports/[id]` views with **Recharts** inside `client/`.
-4. **Lead Capture (`server/src/routes/leads.ts`):** Server-validated submission flow into Firestore `leads`.
+Every workload flows strictly through 6 sequential stages:
+
+1. **Baseline expenditure:** Standard list-price input + output cost.
+2. **Model downgrade:** Switches to cheapest verified model meeting task-specific quality tier (`must-stay-frontier`, `good-enough-is-fine`, or `cheapest-that-works`).
+3. **Prompt caching:** Applies actual provider cache-read / cache-write rates to remaining repeated input prefix tokens (default 85% hit rate).
+4. **Batch processing:** Moves eligible 24-hour async traffic slice to official batch pricing. Stacks with caching only when explicitly supported (e.g., Anthropic, Google Gemini); otherwise enforces mutual exclusivity.
+5. **Smart model routing:** Splits remaining **immediate (non-batch)** requests between a smaller lower-tier model and the active model (configurable; default 70% simple / 30% complex).
+6. **Committed capacity:** Hypothetical assignment assumption (`× 0.80`, saving 20% of remaining spend). Clearly labeled as non-verified assumption.
+
+**Invariant:**
+```
+monthlySavings = currentMonthlyCost - optimizedMonthlyCost === sum(stageIncrementalSavings)
+annualSavings  = monthlySavings * 12
+```
+
+---
+
+## 4. Security & Cost Protection
+
+- **API keys server-side only:** `LLM_API_KEY` is read exclusively in `route.ts` and never exposed to client bundles.
+- **Input validation:** Max 4,000 characters, min 10 characters, strict Zod validation.
+- **Rate limiting:** 10 extraction requests per minute per client identifier.
+- **Daily spend cap ($5.00/day):** Synchronous atomic budget reservation before every upstream `fetch` prevents concurrent requests from exceeding `$5.00`. Reservations are released on failure/timeout and settled with conservative token-based cost on success.
+- **Graceful failure:** Any error preserves the user's description and existing form data; manual entry works 100% independently without an LLM API key.
+- **No secrets in Git:** `.env.local` and `server/.env` are gitignored; `.env.example` holds clean placeholders only.
+
+---
+
+## 5. Firebase Integration
+
+TokenTrims retains its Day 1 Firebase Web SDK setup (`client/src/lib/firebase.ts` and `client/src/lib/firestore.ts`) targeting Firestore collections `optimizationReports` and `leads`. No authentication is required to run workload analysis or view optimization results.

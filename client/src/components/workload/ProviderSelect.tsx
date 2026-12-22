@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { getModelsForProvider } from "@/constants/modelCatalog";
+import { getModelById, getModelsForProvider } from "@/constants/modelCatalog";
 import { PROVIDERS } from "@/constants/providers";
 import type { ProviderId } from "@/types/workload";
 
@@ -20,8 +20,14 @@ interface ProviderSelectProps {
   modelId: string;
   providerError?: string;
   modelError?: string;
+  providerInferred?: boolean;
+  modelInferred?: boolean;
   onProviderChange: (providerId: ProviderId) => void;
   onModelChange: (modelId: string) => void;
+}
+
+function formatRate(rate: number | null): string {
+  return rate === null ? "N/A" : `$${rate.toFixed(rate < 0.1 ? 3 : 2)}/M`;
 }
 
 export function ProviderSelect({
@@ -30,6 +36,8 @@ export function ProviderSelect({
   modelId,
   providerError,
   modelError,
+  providerInferred = false,
+  modelInferred = false,
   onProviderChange,
   onModelChange,
 }: ProviderSelectProps) {
@@ -40,12 +48,20 @@ export function ProviderSelect({
     (p) => p.category === "hosted-open-weight"
   );
   const availableModels = getModelsForProvider(providerId);
+  const selectedModel = getModelById(modelId);
 
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       {/* AI Provider */}
       <div className="space-y-1.5">
-        <Label htmlFor={`${idPrefix}-provider`}>AI Provider</Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor={`${idPrefix}-provider`}>AI Provider</Label>
+          {providerInferred && (
+            <Badge variant="amber" className="px-2 py-0 text-[10px]">
+              AI-inferred
+            </Badge>
+          )}
+        </div>
         <Select
           value={providerId}
           onValueChange={(value) => onProviderChange(value as ProviderId)}
@@ -105,9 +121,16 @@ export function ProviderSelect({
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor={`${idPrefix}-model`}>AI Model</Label>
-          <Badge variant="amber" className="px-2 py-0 text-[10px]">
-            Placeholder catalog
-          </Badge>
+          <div className="flex items-center gap-1.5">
+            {modelInferred && (
+              <Badge variant="amber" className="px-2 py-0 text-[10px]">
+                AI-inferred
+              </Badge>
+            )}
+            <Badge variant="teal" className="px-2 py-0 text-[10px]">
+              Verified pricing
+            </Badge>
+          </div>
         </div>
         <Select value={modelId} onValueChange={onModelChange}>
           <SelectTrigger
@@ -115,12 +138,17 @@ export function ProviderSelect({
             aria-invalid={Boolean(modelError)}
             aria-describedby={modelError ? `${idPrefix}-model-err` : `${idPrefix}-model-hint`}
           >
-            <SelectValue placeholder="Select model tier" />
+            <SelectValue placeholder="Select model" />
           </SelectTrigger>
           <SelectContent>
             {availableModels.map((model) => (
               <SelectItem key={model.id} value={model.id}>
-                {model.displayName}
+                <span>
+                  {model.displayName}{" "}
+                  <span className="font-mono text-[11px] text-slate-500">
+                    ({formatRate(model.pricing.inputPricePerM)} / {formatRate(model.pricing.outputPricePerM)})
+                  </span>
+                </span>
               </SelectItem>
             ))}
           </SelectContent>
@@ -131,7 +159,28 @@ export function ProviderSelect({
           </p>
         ) : (
           <p id={`${idPrefix}-model-hint`} className="text-[11px] text-slate-500">
-            Verified model IDs and rate cards will replace placeholders in upcoming updates.
+            {selectedModel ? (
+              <>
+                In:{" "}
+                <span className="font-mono text-slate-700">
+                  {formatRate(selectedModel.pricing.inputPricePerM)}
+                </span>{" "}
+                · Out:{" "}
+                <span className="font-mono text-slate-700">
+                  {formatRate(selectedModel.pricing.outputPricePerM)}
+                </span>{" "}
+                · Cache:{" "}
+                <span className="text-slate-700">
+                  {selectedModel.pricing.supportsPromptCaching ? "Yes" : "No"}
+                </span>{" "}
+                · Batch:{" "}
+                <span className="text-slate-700">
+                  {selectedModel.pricing.supportsBatch ? "Yes" : "No"}
+                </span>
+              </>
+            ) : (
+              "Select a verified model to inspect pricing and optimization options."
+            )}
           </p>
         )}
       </div>
