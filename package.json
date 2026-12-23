@@ -12,6 +12,8 @@
     "lint:client": "npm --prefix client run lint",
     "lint:server": "npm --prefix server run typecheck",
     "lint": "npm run lint:client && npm run lint:server",
+    "typecheck": "node ./client/node_modules/typescript/bin/tsc -p client/tsconfig.json --noEmit && npm --prefix server run typecheck",
+    "test": "npm --prefix client test",
     "start:client": "npm --prefix client run start",
     "start:server": "npm --prefix server run start"
   }

@@ -1,50 +1,56 @@
 # TokenTrims — Automated Testing (`TESTS.md`)
 
-**Milestone:** Day 2 — AI Integration and Complete Cost Optimization Engine  
+**Milestone:** Day 3 — Dashboard, Report Management, Email Integration and Quality Assurance  
 **Framework:** Vitest (`client/vitest.config.ts`)  
-**Command:** `npm --prefix client test`
+**Commands:** `npm test` (root) or `npm --prefix client test`
 
 ---
 
-## Test Suites
+## Test Suites (6 Files, 28 Tests)
 
 ### 1. `client/src/lib/cost-engine/__tests__/costEngine.test.ts` (10 tests)
-Covers deterministic pricing math, quality tiers, provider-specific rules, edge cases, and sequential anti-double-counting invariants:
-
-1. **Current monthly input, output, and total cost calculation** — verifies exact formula on `gpt-6.3-astra`.
-2. **Zero requests and zero token counts** — ensures zero spend and no `NaN`/divide-by-zero savings %.
-3. **Missing and incomplete pricing** — verifies unknown model IDs and `gemini-4-hydrogen` (`outputPricePerM: null`) never fabricate costs.
-4. **Model downgrade recommendations** — verifies up to 3 eligible alternatives respecting `must-stay-frontier` and `cheapest-that-works` task-specific tiers.
-5. **Prompt caching savings** — verifies exact write (1.25×) and read rates on `claude-sonnet-5-5` at 85% hit rate.
-6. **Unsupported prompt caching** — verifies models without published cache-read rates (`Llama-3.3-70B-Instruct`) report unavailable with `$0` savings.
-7. **Batch processing savings & unsupported batch** — verifies 50% official batch rate on OpenAI and unavailable status on DeepSeek.
-8. **Invalid out-of-range percentages** — verifies negative and >100% inputs are safely clamped.
-9. **No double-counting & annual savings invariant** — asserts `monthlySavings === currentMonthlyCost - optimizedMonthlyCost === sum(sequentialStageDeltas)` and `annualSavings === monthlySavings * 12`.
-10. **Routing & committed capacity guards** — verifies 100%-batched workloads and `must-stay-frontier` workloads are not routed, and committed capacity applies flat 20% hypothetical discount (`× 0.80`).
+- Current monthly input, output, and total cost calculation.
+- Zero requests and zero token counts handling.
+- Missing and incomplete pricing (`gemini-4-hydrogen` `outputPricePerM: null`).
+- Model downgrade recommendations respecting task-specific quality tiers.
+- Prompt caching savings with actual write & read rates.
+- Unsupported prompt caching (`Llama-3.3-70B-Instruct`).
+- Batch processing savings & unsupported batch (`DeepSeek`).
+- Out-of-range percentage clamping.
+- No double-counting across sequential levers + `annualSavings === monthlySavings * 12`.
+- Routing exclusion for 100%-batched & `must-stay-frontier` workloads + committed capacity (20% assumption).
 
 ### 2. `client/src/lib/ai/__tests__/extraction.test.ts` (5 tests)
-Covers Zod structured output validation, markdown fence stripping, rate limiting, and atomic daily $5 spend cap protection:
+- Valid structured AI JSON with `null` unknown values and `inferredFields`.
+- Invalid AI output rejection (bad enum, negative count, >100%, empty array).
+- Markdown code fence stripping.
+- Atomic daily `$5.00` spend cap reservation & settlement.
+- Per-client sliding-window rate limiting (`10 req/min`).
 
-1. **Valid AI JSON schema validation** — verifies multi-workload payload with `null` unknown values and `inferredFields` conversion.
-2. **Invalid AI output rejection** — rejects empty workloads, unknown providers, negative token counts, percentages > 100%, and short user descriptions.
-3. **Markdown code fence stripping** — safely strips ```` ```json ```` wrappers before `JSON.parse`.
-4. **Atomic daily $5 spending cap** — verifies concurrent reservations cannot exceed `$5.00` and settling actual usage releases unused reserved budget.
-5. **Per-client rate limiting** — allows up to 10 requests in the 60s window and blocks the 11th with `retryAfterSeconds`.
+### 3. `client/src/components/results/__tests__/dashboard.test.ts` (4 tests)
+- Renders dashboard header, monthly cost, optimized cost, and projected annual savings.
+- Renders per-workload breakdown rows for multiple workloads.
+- Renders model alternatives comparison with `Recommended` indicator and quality tiers.
+- Renders optimization lever breakdown with non-overlapping statuses.
+
+### 4. `client/src/lib/firestore/__tests__/reports.test.ts` (4 tests)
+- Saves report deterministically and prevents duplicate creation via `dedupKey`.
+- Retrieves public non-expired report without leaking internal `reportId` or `originalWorkloads`.
+- Rejects invalid (`invalid_id`) and missing (`not_found`) public identifiers.
+- Blocks private reports (`private`) and expired reports (`expired`).
+
+### 5. `client/src/lib/email/__tests__/email.test.ts` (4 tests)
+- Validates and normalizes email input; rejects invalid addresses.
+- Escapes HTML special characters and builds HTML + plain-text templates.
+- Handles Resend API success, duplicate suppression, and upstream failure cleanly (mocked SDK — zero real emails sent).
+- Enforces per-client email rate limiting (`5 req/10 min`).
+
+### 6. `client/src/lib/__tests__/integration.test.ts` (1 test)
+- End-to-end consistency across `calculateOptimizedCost()`, `buildReportDocument()`, `toPublicReportDTO()`, and email templates (including non-overlapping lever sum check).
 
 ---
 
-## Running Tests
+## Known Limitations
 
-```bash
-# Run all Vitest suites once
-npm --prefix client test
-
-# TypeScript check
-npm --prefix client exec tsc -- --noEmit
-
-# ESLint
-npm --prefix client run lint
-
-# Production build (client + server)
-npm run build
-```
+- Firestore and Resend tests use mocks; no live emails or production Firestore writes occur in automated tests or CI.
+- Recharts responsive container sizing is visually validated in a browser rather than SSR static markup.

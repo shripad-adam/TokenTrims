@@ -1,0 +1,44 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Deny all access by default — never expose unrestricted collections.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reports collection:
+    // - No unrestricted public listing or reading.
+    // - Only explicit server-side API routes (/api/reports, /api/reports/[publicId])
+    //   handle report creation and validated public retrieval.
+    // - If enabling direct client access in the future, require Firebase Auth
+    //   ownership checks AND explicit `isPublic == true && expiresAt > request.time`.
+    match /reports/{reportId} {
+      allow list: if false;
+      allow get: if resource.data.isPublic == true
+                 && request.query.limit == 1
+                 && resource.data.expiresAt is string;
+      allow create: if request.auth != null
+                    && request.resource.data.keys().hasAll([
+                      'reportId', 'publicId', 'createdAt', 'updatedAt',
+                      'workloadCount', 'currentMonthlyCost', 'optimizedMonthlyCost',
+                      'monthlySavings', 'annualSavings', 'isPublic'
+                    ])
+                    && request.resource.data.isPublic == false
+                    && request.resource.data.workloadCount is int
+                    && request.resource.data.workloadCount >= 1
+                    && request.resource.data.workloadCount <= 50;
+      allow update, delete: if false;
+    }
+
+    // Leads collection (email capture): strictly server-side write only.
+    match /leads/{leadId} {
+      allow read, write: if false;
+    }
+
+    // Legacy Day 1 collection name locked down to deny direct public access.
+    match /optimizationReports/{docId} {
+      allow read, write: if false;
+    }
+  }
+}

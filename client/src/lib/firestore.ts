@@ -7,6 +7,7 @@ import { getFirestoreInstance, isFirebaseConfigured, missingFirebaseEnvVars } fr
  */
 export const FIRESTORE_COLLECTIONS = {
   REPORTS: "optimizationReports",
+  SAVED_REPORTS: "reports",
   LEADS: "leads",
 } as const;
 

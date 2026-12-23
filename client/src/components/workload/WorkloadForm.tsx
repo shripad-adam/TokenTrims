@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
+  ArrowRight,
   Calculator,
   CheckCircle2,
   Database,
@@ -12,6 +14,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { OptimizationResults } from "@/components/results/OptimizationResults";
+import { saveConfirmedAnalysisSnapshot } from "@/components/results/ResultsClientView";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -106,6 +109,14 @@ export function WorkloadForm() {
     const ok = validateAll();
     setValidationStatus(ok ? "valid" : "invalid");
     setConfirmed(ok);
+    if (ok) {
+      saveConfirmedAnalysisSnapshot({
+        workloads,
+        routingSimplePct,
+        includeCommittedCapacity,
+        confirmedAt: new Date().toISOString(),
+      });
+    }
   };
 
   const handleExtracted = (extractedWorkloads: WorkloadEntry[]) => {
@@ -367,20 +378,28 @@ export function WorkloadForm() {
         {validationStatus === "valid" && confirmed && errorCount === 0 && (
           <div
             role="status"
-            className="flex items-start gap-3 rounded-xl border border-teal-200 bg-teal-50/90 px-4 py-3.5 text-sm text-teal-950"
+            className="flex flex-col gap-3 rounded-xl border border-teal-200 bg-teal-50/90 px-4 py-3.5 text-sm text-teal-950 sm:flex-row sm:items-center sm:justify-between"
           >
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
-            <div>
-              <p className="font-semibold">
-                Confirmed {workloads.length}{" "}
-                {workloads.length === 1 ? "workload" : "workloads"} — showing
-                optimization results below.
-              </p>
-              <p className="mt-0.5 text-xs text-teal-800">
-                Editing any field above clears confirmation so you never view stale
-                cost calculations.
-              </p>
+            <div className="flex items-start gap-3">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
+              <div>
+                <p className="font-semibold">
+                  Confirmed {workloads.length}{" "}
+                  {workloads.length === 1 ? "workload" : "workloads"} — showing
+                  optimization results below.
+                </p>
+                <p className="mt-0.5 text-xs text-teal-800">
+                  Editing any field above clears confirmation so you never view stale
+                  cost calculations.
+                </p>
+              </div>
             </div>
+            <Button variant="teal" size="sm" asChild className="self-start sm:self-auto">
+              <Link href="/results">
+                Open Full Dashboard
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </Button>
           </div>
         )}
 

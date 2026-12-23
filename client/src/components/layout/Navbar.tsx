@@ -11,7 +11,8 @@ const GITHUB_URL = "https://github.com/shripad-adam/TokenTrims";
 const NAV_LINKS = [
   { label: "Features", href: "/#features" },
   { label: "How It Works", href: "/#how-it-works" },
-  { label: "Why TokenTrims", href: "/#why-tokentrims" },
+  { label: "Analyze", href: "/analyze" },
+  { label: "Results", href: "/results" },
 ] as const;
 
 export function Navbar() {

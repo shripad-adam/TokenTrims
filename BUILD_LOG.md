@@ -58,3 +58,31 @@
 - `gemini-4-hydrogen` output token rate was not independently verified in official search output; stored as `null` and excluded from downgrade totals rather than guessing.
 
 **Tomorrow:** Persist saved optimization reports to Firestore, add shareable report links, and expand end-to-end browser verification.
+
+---
+
+## Day 3 — 2026-12-23
+
+**Hours worked:** 4 Hours
+
+**Shipped today:**
+- Built the dedicated **Results Dashboard** (`/results`) powered by the existing deterministic cost optimization engine (`ReportDashboard.tsx`, `ResultsClientView.tsx`) with header actions (`Save Report`, `Share Report`, `Copy Report Link`, `Start New Analysis`), 4 KPI summary cards, Recharts **Current vs Optimized** and **Incremental Savings by Lever** bar charts, responsive 9-column per-workload breakdown table, top-3 model alternatives comparison table with `Recommended` badges, optimization lever status breakdown, and calculation methodology disclosures.
+- Implemented **Firebase Firestore Report Management** (`client/src/lib/firestore/`: `reportTypes.ts`, `saveReport.ts`, `getReport.ts`, `updateReport.ts`, `index.ts`) targeting collection `reports` with SHA-256 `dedupKey` duplicate prevention, unpredictable 24-char `publicId` generation (`~144 bits` entropy), 90-day TTL expiration, and server-side API routes (`POST /api/reports`, `GET /api/reports/[publicId]`) that recompute all costs deterministically server-side.
+- Built **Public Report Sharing** (`/report/[publicId]`) enforcing `isPublic === true`, expiration checks, invalid/missing ID handling, and stripping internal `reportId` and `originalWorkloads`, with a friendly unavailable state and native clipboard `CopyReportLinkButton`.
+- Added strict **`firestore.rules`** denying unrestricted listing/reading/writing, locking down `leads` and legacy `optimizationReports`, and restricting public `get` access.
+- Integrated **Resend Email Capture & Delivery** (`POST /api/send-report`, `client/src/lib/email/`, `EmailCaptureForm.tsx`) with Zod validation, HTML + plain-text templates, CR/LF header sanitization, HTML escaping, per-client rate limiting (`5 req/10 min`), 5-minute duplicate suppression, and server-side cost recomputation.
+- Updated `/analyze` (`WorkloadForm.tsx`) to persist confirmed analysis snapshots and link directly to `/results`, and added `Results` / `Analyze` links to `Navbar.tsx`.
+- Added 13 new Vitest automated tests across `dashboard.test.ts`, `reports.test.ts`, `email.test.ts`, and `integration.test.ts` (bringing total to **28 tests across 6 suites**).
+- Added **GitHub Actions CI/CD** workflow (`.github/workflows/ci.yml`) running ESLint, TypeScript checks, Vitest, and production builds (`client` + `server`) on pushes and PRs to `main`, plus status badge in `README.md`.
+- Completed Day 3 engineering documentation: `API_DOCUMENTATION.md`, `DEPLOYMENT.md`, `SECURITY.md`, `CUSTOMER_FEEDBACK.md` (interview guide + 3 pending templates), and updated `TESTS.md`, `ARCHITECTURE.md`, `README.md`, and `BUILD_LOG.md`.
+
+**Learned:**
+- Rendering `ReportDashboard` with `renderToStaticMarkup` inside Vitest verifies real component output in Node without React 19/jsdom peer dependency conflicts.
+- Always recomputing costs server-side inside `POST /api/reports` and `POST /api/send-report` prevents forged dollar totals even without user authentication.
+- Using `useSyncExternalStore` for the `/results` confirmed snapshot keeps SSR hydration completely clean and satisfies React 19 ESLint rules.
+
+**Stuck on:**
+- Customer validation interviews have not been conducted yet; created `CUSTOMER_FEEDBACK.md` with a structured 7-question interview guide and three clearly marked pending templates rather than fabricating responses.
+- Live Firestore writes and live Resend email deliveries depend on project credentials/verified sender domain configured in deployment env vars.
+
+**Tomorrow:** Conduct the 3 genuine customer validation interviews, record real findings in `CUSTOMER_FEEDBACK.md`, and perform live end-to-end verification against deployed Vercel, Firebase, and Resend credentials.
