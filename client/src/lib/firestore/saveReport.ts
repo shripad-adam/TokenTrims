@@ -1,4 +1,3 @@
-import crypto from "node:crypto";
 import {
   doc,
   getDocs,
@@ -30,12 +29,50 @@ import {
 const PUBLIC_ID_BYTES = 18; // 24 URL-safe base64 chars (~144 bits entropy)
 const inFlightSaves = new Map<string, Promise<SaveReportResult>>();
 
+function getRandomBytes(length: number): Uint8Array {
+  const bytes = new Uint8Array(length);
+  globalThis.crypto.getRandomValues(bytes);
+  return bytes;
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]!);
+  }
+  const base64 =
+    typeof btoa === "function"
+      ? btoa(binary)
+      : Buffer.from(bytes).toString("base64");
+  return base64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** Deterministic 32-char hex digest that works identically in Node.js and browsers. */
+function deterministicHashHex(input: string): string {
+  const seeds = [0x811c9dc5, 0x01000193, 0x9e3779b9, 0x85ebca6b];
+  const primes = [0x01000193, 0x85ebca6b, 0xc2b2ae35, 0x27d4eb2f];
+  for (let i = 0; i < input.length; i++) {
+    const code = input.charCodeAt(i);
+    for (let s = 0; s < 4; s++) {
+      let h = seeds[s]!;
+      h ^= code + s * 31;
+      h = Math.imul(h, primes[s]!);
+      seeds[s] = h >>> 0;
+    }
+  }
+  return seeds.map((h) => h.toString(16).padStart(8, "0")).join("");
+}
+
 export function generateReportId(): string {
-  return `rpt_${crypto.randomBytes(12).toString("hex")}`;
+  return `rpt_${bytesToHex(getRandomBytes(12))}`;
 }
 
 export function generatePublicId(): string {
-  return crypto.randomBytes(PUBLIC_ID_BYTES).toString("base64url");
+  return bytesToBase64Url(getRandomBytes(PUBLIC_ID_BYTES));
 }
 
 export function computeDedupKey(
@@ -58,7 +95,7 @@ export function computeDedupKey(
     includeCommittedCapacity: options.includeCommittedCapacity ?? true,
     pricingVersion: PRICING_VERIFIED_DATE,
   });
-  return crypto.createHash("sha256").update(normalized).digest("hex").slice(0, 32);
+  return deterministicHashHex(normalized);
 }
 
 export function toPublicReportDTO(report: SavedReport): PublicReportDTO {
@@ -264,29 +301,34 @@ export async function saveReport(
   }
 
   const operation = (async (): Promise<SaveReportResult> => {
-    // Check for an existing non-expired report with identical inputs to avoid duplicates
-    const dupQuery = query(
-      colRef,
-      where("dedupKey", "==", dedupKey),
-      limit(1)
-    );
-    const dupSnapshot = await getDocs(dupQuery);
+    // Check for an existing non-expired report with identical inputs to avoid duplicates.
+    // If Firestore rules block `list` queries, gracefully fall through to create.
+    try {
+      const dupQuery = query(
+        colRef,
+        where("dedupKey", "==", dedupKey),
+        limit(1)
+      );
+      const dupSnapshot = await getDocs(dupQuery);
 
-    if (!dupSnapshot.empty) {
-      const existingDoc = dupSnapshot.docs[0]!;
-      const existingData = existingDoc.data();
-      const isExpired =
-        Date.parse(existingData.expiresAt) <= Date.now();
+      if (!dupSnapshot.empty) {
+        const existingDoc = dupSnapshot.docs[0]!;
+        const existingData = existingDoc.data();
+        const isExpired =
+          Date.parse(existingData.expiresAt) <= Date.now();
 
-      if (!isExpired) {
-        return {
-          ok: true,
-          reportId: existingData.reportId,
-          publicId: existingData.publicId,
-          deduplicated: true,
-          report: toPublicReportDTO(existingData),
-        };
+        if (!isExpired) {
+          return {
+            ok: true,
+            reportId: existingData.reportId,
+            publicId: existingData.publicId,
+            deduplicated: true,
+            report: toPublicReportDTO(existingData),
+          };
+        }
       }
+    } catch {
+      // Proceed to create a new report when dedup lookup is disallowed by rules
     }
 
     const { report } = buildReportDocument(workloads, options);

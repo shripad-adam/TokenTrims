@@ -31,7 +31,7 @@ export function isValidPublicId(publicId: string): boolean {
 export async function getReportByPublicId(
   publicId: string,
   firestoreOverride?: Firestore | null,
-  nowMs = Date.now()
+  nowMs?: number
 ): Promise<ReportLookupResult> {
   const trimmed = publicId?.trim() ?? "";
 
@@ -57,14 +57,21 @@ export async function getReportByPublicId(
   }
 
   try {
-    const q = query(colRef, where("publicId", "==", trimmed), limit(1));
+    // Include `where("isPublic", "==", true)` so Firestore security rules
+    // (which are not filters) can prove the query only accesses public reports.
+    const q = query(
+      colRef,
+      where("publicId", "==", trimmed),
+      where("isPublic", "==", true),
+      limit(1)
+    );
     const snapshot = await getDocs(q);
 
     if (snapshot.empty) {
       return {
         ok: false,
         code: "not_found",
-        message: "This optimization report could not be found.",
+        message: "This optimization report could not be found or is private.",
       };
     }
 
@@ -79,7 +86,8 @@ export async function getReportByPublicId(
     }
 
     const expiresMs = Date.parse(report.expiresAt);
-    if (Number.isFinite(expiresMs) && expiresMs <= nowMs) {
+    const currentMs = nowMs ?? Date.now();
+    if (Number.isFinite(expiresMs) && expiresMs <= currentMs) {
       return {
         ok: false,
         code: "expired",
@@ -91,11 +99,25 @@ export async function getReportByPublicId(
       ok: true,
       report: toPublicReportDTO(report),
     };
-  } catch {
+  } catch (error) {
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? String((error as { code?: unknown }).code)
+        : "unknown";
+
+    if (code === "permission-denied") {
+      return {
+        ok: false,
+        code: "error",
+        message:
+          "Firestore denied read access to this report (permission-denied). Make sure the updated firestore.rules are published in Firebase Console.",
+      };
+    }
+
     return {
       ok: false,
       code: "error",
-      message: "Unable to load this report right now. Please try again shortly.",
+      message: `Unable to load this report right now (${code}). Please try again shortly.`,
     };
   }
 }

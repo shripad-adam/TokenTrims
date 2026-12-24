@@ -70,7 +70,7 @@ export const extractedWorkloadSchema = z.object({
   repeatedPrefixPct: z.number().finite().min(0).max(100).nullable(),
   batchablePct: z.number().finite().min(0).max(100).nullable(),
   inferredFields: z.array(z.enum(INFERRED_FIELD_KEYS)).default([]),
-  confidenceNotes: z.string().trim().max(400).optional(),
+  confidenceNotes: z.string().trim().max(400).nullable().optional(),
 });
 
 export const extractionOutputSchema = z.object({
@@ -78,8 +78,64 @@ export const extractionOutputSchema = z.object({
     .array(extractedWorkloadSchema)
     .min(1, "No workloads could be extracted from the description.")
     .max(10, "A maximum of 10 workloads can be extracted per request."),
-  warnings: z.array(z.string().max(300)).optional().default([]),
+  warnings: z.array(z.string().max(300)).nullable().optional().default([]),
 });
+
+const INFERRED_KEY_ALIAS_MAP: Record<string, (typeof INFERRED_FIELD_KEYS)[number]> = {
+  label: "label",
+  provider: "providerId",
+  providerId: "providerId",
+  model: "modelId",
+  modelId: "modelId",
+  requestsPerMonth: "requestsPerMonth",
+  avgInputTokens: "avgInputTokens",
+  avgOutputTokens: "avgOutputTokens",
+  taskType: "taskType",
+  qualityRequirement: "qualityRequirement",
+  repeatedPrefixPct: "repeatedPrefixPct",
+  batchablePct: "batchablePct",
+};
+
+/**
+ * Normalizes harmless LLM key-naming drift (e.g. "provider" -> "providerId"
+ * inside `inferredFields`, or `null` for optional metadata fields) before
+ * strict Zod validation. Does NOT coerce invalid enum values or out-of-range numbers.
+ */
+export function normalizeRawExtractionPayload(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  const obj = raw as Record<string, unknown>;
+  const rawWorkloads = Array.isArray(obj.workloads) ? obj.workloads : null;
+  if (!rawWorkloads) return raw;
+
+  const workloads = rawWorkloads.map((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+    const wl = { ...(item as Record<string, unknown>) };
+
+    if (Array.isArray(wl.inferredFields)) {
+      wl.inferredFields = Array.from(
+        new Set(
+          wl.inferredFields
+            .filter((k): k is string => typeof k === "string")
+            .map((k) => INFERRED_KEY_ALIAS_MAP[k] ?? k)
+        )
+      );
+    }
+
+    if (wl.confidenceNotes === null) {
+      delete wl.confidenceNotes;
+    } else if (typeof wl.confidenceNotes === "string" && wl.confidenceNotes.length > 400) {
+      wl.confidenceNotes = wl.confidenceNotes.slice(0, 400);
+    }
+
+    return wl;
+  });
+
+  return {
+    ...obj,
+    workloads,
+    warnings: Array.isArray(obj.warnings) ? obj.warnings : [],
+  };
+}
 
 export type ExtractedWorkload = z.infer<typeof extractedWorkloadSchema>;
 export type ExtractionOutput = z.infer<typeof extractionOutputSchema>;

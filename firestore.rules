@@ -8,23 +8,24 @@ service cloud.firestore {
     }
 
     // Reports collection:
-    // - No unrestricted public listing or reading.
-    // - Only explicit server-side API routes (/api/reports, /api/reports/[publicId])
-    //   handle report creation and validated public retrieval.
-    // - If enabling direct client access in the future, require Firebase Auth
-    //   ownership checks AND explicit `isPublic == true && expiresAt > request.time`.
+    // - TokenTrims does not require user login for analysis, saving, or sharing.
+    // - Single-document lookups (`limit == 1`) are allowed only for public reports
+    //   so /report/[publicId] works without exposing private reports or bulk listing.
+    // - Creating a report is schema-validated; reports are immutable after creation.
     match /reports/{reportId} {
-      allow list: if false;
-      allow get: if resource.data.isPublic == true
-                 && request.query.limit == 1
-                 && resource.data.expiresAt is string;
-      allow create: if request.auth != null
-                    && request.resource.data.keys().hasAll([
-                      'reportId', 'publicId', 'createdAt', 'updatedAt',
+      allow get: if resource.data.isPublic == true;
+      allow list: if resource.data.isPublic == true
+                  && request.query.limit == 1;
+      allow create: if request.resource.data.keys().hasAll([
+                      'reportId', 'publicId', 'dedupKey', 'createdAt', 'updatedAt',
                       'workloadCount', 'currentMonthlyCost', 'optimizedMonthlyCost',
-                      'monthlySavings', 'annualSavings', 'isPublic'
+                      'monthlySavings', 'annualSavings', 'expiresAt', 'isPublic'
                     ])
-                    && request.resource.data.isPublic == false
+                    && request.resource.data.reportId is string
+                    && request.resource.data.publicId is string
+                    && request.resource.data.publicId.size() >= 16
+                    && request.resource.data.publicId.size() <= 64
+                    && request.resource.data.isPublic is bool
                     && request.resource.data.workloadCount is int
                     && request.resource.data.workloadCount >= 1
                     && request.resource.data.workloadCount <= 50;

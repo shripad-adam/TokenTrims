@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   extractRequestSchema,
   extractionOutputSchema,
+  normalizeRawExtractionPayload,
 } from "@/lib/ai/extractionSchema";
 import {
   EXTRACTION_SYSTEM_PROMPT,
@@ -18,7 +19,7 @@ import {
   settleBudgetReservation,
 } from "@/lib/ai/security";
 
-const REQUEST_TIMEOUT_MS = 25_000;
+const REQUEST_TIMEOUT_MS = 45_000;
 const DEFAULT_BASE_URL = "https://api.openai.com/v1";
 const DEFAULT_MODEL = "gpt-4o-mini";
 
@@ -67,17 +68,28 @@ export async function POST(request: Request) {
 
   // 3. Check server-side LLM configuration
   const apiKey = process.env.LLM_API_KEY?.trim();
-  const baseUrl = (process.env.LLM_API_BASE_URL?.trim() || DEFAULT_BASE_URL).replace(
+  const rawBaseUrl = (process.env.LLM_API_BASE_URL?.trim() || DEFAULT_BASE_URL).replace(
     /\/+$/,
     ""
   );
+  // Google Gemini's OpenAI-compatible endpoint lives under `/v1beta/openai`
+  const baseUrl =
+    rawBaseUrl === "https://generativelanguage.googleapis.com/v1beta"
+      ? `${rawBaseUrl}/openai`
+      : rawBaseUrl;
   const model = process.env.LLM_MODEL?.trim() || DEFAULT_MODEL;
 
-  if (!apiKey || apiKey.startsWith("your_")) {
+  const looksLikePlaceholder =
+    !apiKey ||
+    apiKey.startsWith("your_") ||
+    apiKey.includes("...") ||
+    apiKey.length < 20;
+
+  if (looksLikePlaceholder) {
     return NextResponse.json(
       {
         error:
-          "AI extraction is not configured on this server yet (missing LLM_API_KEY). Your description has been preserved — please enter workloads manually below.",
+          "AI extraction is not configured with a valid LLM_API_KEY yet (the current value looks missing or like a placeholder such as sk-...). Update client/.env.local and restart the dev server, or enter workloads manually below.",
         code: "AI_NOT_CONFIGURED",
       },
       { status: 503 }
@@ -100,6 +112,26 @@ export async function POST(request: Request) {
   const controller = new AbortController();
   const timeoutHandle = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
+  const isGeminiEndpoint = baseUrl.includes("generativelanguage.googleapis.com");
+  const requestPayload: Record<string, unknown> = {
+    model,
+    temperature: 0,
+    response_format: { type: "json_object" },
+    messages: [
+      { role: "system", content: EXTRACTION_SYSTEM_PROMPT },
+      {
+        role: "user",
+        content: buildExtractionUserPrompt(parsedInput.data.description),
+      },
+    ],
+  };
+
+  // Gemini 2.5 thinking models can spend 20s+ reasoning on simple JSON parsing
+  // unless reasoning effort is minimized.
+  if (isGeminiEndpoint && model.includes("2.5")) {
+    requestPayload.reasoning_effort = "none";
+  }
+
   try {
     const response = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
@@ -107,18 +139,7 @@ export async function POST(request: Request) {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
       },
-      body: JSON.stringify({
-        model,
-        temperature: 0,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: EXTRACTION_SYSTEM_PROMPT },
-          {
-            role: "user",
-            content: buildExtractionUserPrompt(parsedInput.data.description),
-          },
-        ],
-      }),
+      body: JSON.stringify(requestPayload),
       signal: controller.signal,
     });
 
@@ -136,10 +157,40 @@ export async function POST(request: Request) {
         );
       }
 
+      if (response.status === 401 || response.status === 403) {
+        return NextResponse.json(
+          {
+            error:
+              "The AI provider rejected LLM_API_KEY (unauthorized). Please verify your API key in client/.env.local and restart the server, or enter workloads manually below.",
+            code: "UPSTREAM_UNAUTHORIZED",
+          },
+          { status: 502 }
+        );
+      }
+
+      if (response.status === 404) {
+        return NextResponse.json(
+          {
+            error: `The AI provider returned 404 Not Found. Please verify LLM_API_BASE_URL and LLM_MODEL ("${model}") in client/.env.local.`,
+            code: "UPSTREAM_NOT_FOUND",
+          },
+          { status: 502 }
+        );
+      }
+
+      if (response.status === 503) {
+        return NextResponse.json(
+          {
+            error: `The AI model ("${model}") is temporarily experiencing high demand (HTTP 503). Please retry in a moment or switch LLM_MODEL in client/.env.local to gemini-flash-lite-latest.`,
+            code: "UPSTREAM_UNAVAILABLE",
+          },
+          { status: 503 }
+        );
+      }
+
       return NextResponse.json(
         {
-          error:
-            "The AI extraction service returned an error. Your description is preserved — please retry or enter workloads manually.",
+          error: `The AI extraction service returned an error (HTTP ${response.status}). Your description is preserved — please retry or enter workloads manually.`,
           code: "UPSTREAM_ERROR",
         },
         { status: 502 }
@@ -185,12 +236,16 @@ export async function POST(request: Request) {
       );
     }
 
-    const validatedOutput = extractionOutputSchema.safeParse(parsedJson);
+    const normalizedJson = normalizeRawExtractionPayload(parsedJson);
+    const validatedOutput = extractionOutputSchema.safeParse(normalizedJson);
     if (!validatedOutput.success) {
+      const issueSummary = validatedOutput.error.issues
+        .slice(0, 2)
+        .map((i) => `${i.path.join(".") || "root"}: ${i.message}`)
+        .join("; ");
       return NextResponse.json(
         {
-          error:
-            "The AI response did not match the required workload schema. Your description is preserved — please retry or use manual entry.",
+          error: `The AI response did not match the required workload schema (${issueSummary}). Your description is preserved — please retry or use manual entry.`,
           code: "SCHEMA_VALIDATION_FAILED",
         },
         { status: 502 }
@@ -214,7 +269,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "AI extraction timed out after 25 seconds. Your description is preserved — please retry or enter workloads manually.",
+            "AI extraction timed out after 45 seconds. Your description is preserved — please retry or enter workloads manually.",
           code: "TIMEOUT",
         },
         { status: 504 }

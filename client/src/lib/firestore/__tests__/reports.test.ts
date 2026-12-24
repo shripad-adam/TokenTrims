@@ -10,17 +10,25 @@ vi.mock("firebase/firestore", async () => {
     doc: (col: { name: string }, id: string) => ({ col: col.name, id }),
     where: (field: string, _op: string, value: unknown) => ({ field, value }),
     limit: (n: number) => ({ limit: n }),
-    query: (col: { name: string }, filter: { field: string; value: unknown }) => ({
+    query: (
+      col: { name: string },
+      ...clauses: Array<{ field?: keyof SavedReport; value?: unknown; limit?: number }>
+    ) => ({
       col,
-      filter,
+      filters: clauses.filter(
+        (c): c is { field: keyof SavedReport; value: unknown } =>
+          typeof c.field === "string"
+      ),
     }),
     serverTimestamp: () => "SERVER_TIMESTAMP",
     setDoc: async (ref: { id: string }, data: SavedReport) => {
       store.set(ref.id, data);
     },
-    getDocs: async (q: { filter: { field: keyof SavedReport; value: unknown } }) => {
-      const matches = Array.from(store.values()).filter(
-        (doc) => doc[q.filter.field] === q.filter.value
+    getDocs: async (q: {
+      filters: Array<{ field: keyof SavedReport; value: unknown }>;
+    }) => {
+      const matches = Array.from(store.values()).filter((doc) =>
+        q.filters.every((f) => doc[f.field] === f.value)
       );
       return {
         empty: matches.length === 0,
@@ -104,7 +112,9 @@ describe("Firebase Report Storage", () => {
     const privateSave = await saveReport([sampleWorkload], { isPublic: false }, fakeDb);
     const privateLookup = await getReportByPublicId(privateSave.publicId, fakeDb);
     expect(privateLookup.ok).toBe(false);
-    if (!privateLookup.ok) expect(privateLookup.code).toBe("private");
+    if (!privateLookup.ok) {
+      expect(["private", "not_found"]).toContain(privateLookup.code);
+    }
 
     const { report } = buildReportDocument([sampleWorkload], { isPublic: true });
     report.expiresAt = new Date(Date.now() - 60_000).toISOString();

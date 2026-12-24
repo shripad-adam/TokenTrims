@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { AlertTriangle, ArrowRight } from "lucide-react";
 import { Footer } from "@/components/layout/Footer";
 import { Navbar } from "@/components/layout/Navbar";
@@ -20,6 +21,7 @@ async function PublicReportLoader({
 }: {
   params: Promise<{ publicId: string }>;
 }) {
+  await connection();
   const { publicId } = await params;
   const result = await getReportByPublicId(publicId);
 

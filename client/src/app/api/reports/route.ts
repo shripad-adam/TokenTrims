@@ -60,6 +60,10 @@ export async function POST(request: Request) {
       { status: saved.deduplicated ? 200 : 201 }
     );
   } catch (error) {
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? String((error as { code?: unknown }).code)
+        : "unknown";
     const message =
       error instanceof Error ? error.message : "Failed to save report.";
 
@@ -74,10 +78,20 @@ export async function POST(request: Request) {
       );
     }
 
+    if (code === "permission-denied") {
+      return NextResponse.json(
+        {
+          error:
+            "Firestore denied write permission (permission-denied). Deploy the updated firestore.rules to your Firebase project or enable rules for the `reports` collection.",
+          code: "PERMISSION_DENIED",
+        },
+        { status: 403 }
+      );
+    }
+
     return NextResponse.json(
       {
-        error:
-          "Unable to save your report to Firestore right now. Please verify Firestore security rules and try again.",
+        error: `Unable to save your report to Firestore (${code}). Please check your Firebase configuration and Firestore rules.`,
         code: "SAVE_FAILED",
       },
       { status: 500 }

@@ -86,3 +86,20 @@
 - Live Firestore writes and live Resend email deliveries depend on project credentials/verified sender domain configured in deployment env vars.
 
 **Tomorrow:** Conduct the 3 genuine customer validation interviews, record real findings in `CUSTOMER_FEEDBACK.md`, and perform live end-to-end verification against deployed Vercel, Firebase, and Resend credentials.
+
+### Live Integration Debugging & Fixes — 2026-12-24
+
+**Hours worked:** 2 Hours
+
+**Fixed & verified:**
+- Fixed browser runtime error `Unknown encoding: base64url` in `client/src/lib/firestore/saveReport.ts` by replacing `node:crypto` with Web Crypto (`globalThis.crypto.getRandomValues`) and a deterministic browser/Node-compatible 32-char hex dedup hash.
+- Fixed Next.js `16.5.3` `Blocking Route` prerender error on `/report/[publicId]` by adding `await connection()` inside `<Suspense>` (`client/src/app/report/[publicId]/page.tsx`) and deferring `Date.now()` inside `getReportByPublicId()`.
+- Fixed **Save Report** / **Share Report** and public report lookups by updating `firestore.rules` (schema-validated immutable `create`, public-only `get`/`list` with `limit == 1`), adding `where("isPublic", "==", true)` to `getReport.ts`, making `saveReport.ts` gracefully skip blocked dedup queries, and surfacing exact Firestore error codes in `POST /api/reports`.
+- Added `data-scroll-behavior="smooth"` to `<html>` in `client/src/app/layout.tsx` to resolve the Next.js smooth-scroll transition warning.
+- Fixed live **AI Workload Extraction** (`POST /api/extract`) with Google Gemini:
+  - Auto-appended `/openai` when `LLM_API_BASE_URL` is `https://generativelanguage.googleapis.com/v1beta`.
+  - Added placeholder key detection (`sk-...`, short keys) and clearer `401`/`403`, `404`, and `503` high-demand error messages.
+  - Increased timeout from `25s` to `45s` and set `reasoning_effort: "none"` for Gemini `2.5` models.
+  - Added `normalizeRawExtractionPayload()` in `client/src/lib/ai/extractionSchema.ts` to normalize LLM key drift (`provider` → `providerId`, `model` → `modelId` in `inferredFields`, and nullable `confidenceNotes`/`warnings`) before strict Zod validation, and surfaced failing field paths if validation rejects output.
+  - Diagnosed deprecated/overloaded models (`gemini-2.5-flash` / `gemini-2.5-flash-lite` 404 for new users, `gemini-helium` 503 high demand) and switched local `LLM_MODEL` to `gemini-flash-lite-latest` (~1.3s `200 OK` response).
+- Updated `client/src/lib/firestore/__tests__/reports.test.ts` mock to support multi-clause `where(...)` filters. All 28 Vitest tests, ESLint, TypeScript checks, and live extraction verified working.

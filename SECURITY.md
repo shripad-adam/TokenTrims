@@ -15,9 +15,9 @@
 ## 2. Firebase Firestore Security Rules (`firestore.rules`)
 
 - **Default deny:** `match /{document=**} { allow read, write: if false; }`.
-- **No unrestricted listing:** `allow list: if false` on `reports`, preventing enumeration of saved reports.
-- **Private report protection:** `reports` documents marked `isPublic: false` cannot be retrieved via public `get` rules or via `/api/reports/[publicId]`.
-- **Controlled creation & server recomputation:** `POST /api/reports` validates incoming workloads with Zod and **recomputes all cost figures server-side** using `calculateOptimizedCost()` instead of trusting client-submitted totals.
+- **No unrestricted listing:** `reports` allows `list` only when `resource.data.isPublic == true && request.query.limit == 1` (matched by `where("isPublic", "==", true)` in `getReport.ts`), preventing enumeration of saved reports.
+- **Private report protection:** `reports` documents marked `isPublic: false` cannot be retrieved via public `get`/`list` rules or via `/api/reports/[publicId]`.
+- **Immutable schema-validated creation & server recomputation:** `firestore.rules` permits schema-validated `create` on `reports/{reportId}` (no `update`/`delete` allowed) so no-login saving works, while `POST /api/reports` validates incoming workloads with Zod and **recomputes all cost figures server-side** using `calculateOptimizedCost()` instead of trusting client-submitted totals.
 - **Unpredictable public IDs:** `publicId` is generated with `crypto.randomBytes(18).toString("base64url")` (~144 bits of entropy). Internal `reportId` and `originalWorkloads` are stripped from `PublicReportDTO`.
 - **Expiration enforcement:** Shared reports expire after 90 days (`expiresAt`), returning HTTP `410 Gone` / friendly unavailable state after expiry.
 
