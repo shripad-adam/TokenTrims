@@ -91,35 +91,50 @@
 
 **Hours worked:** 2 Hours
 
-**Fixed & verified:**
+**Shipped today:**
 - Fixed browser runtime error `Unknown encoding: base64url` in `client/src/lib/firestore/saveReport.ts` by replacing `node:crypto` with Web Crypto (`globalThis.crypto.getRandomValues`) and a deterministic browser/Node-compatible 32-char hex dedup hash.
 - Fixed Next.js `16.5.3` `Blocking Route` prerender error on `/report/[publicId]` by adding `await connection()` inside `<Suspense>` (`client/src/app/report/[publicId]/page.tsx`) and deferring `Date.now()` inside `getReportByPublicId()`.
 - Fixed **Save Report** / **Share Report** and public report lookups by updating `firestore.rules` (schema-validated immutable `create`, public-only `get`/`list` with `limit == 1`), adding `where("isPublic", "==", true)` to `getReport.ts`, making `saveReport.ts` gracefully skip blocked dedup queries, and surfacing exact Firestore error codes in `POST /api/reports`.
 - Added `data-scroll-behavior="smooth"` to `<html>` in `client/src/app/layout.tsx` to resolve the Next.js smooth-scroll transition warning.
-- Fixed live **AI Workload Extraction** (`POST /api/extract`) with Google Gemini:
-  - Auto-appended `/openai` when `LLM_API_BASE_URL` is `https://generativelanguage.googleapis.com/v1beta`.
-  - Added placeholder key detection (`sk-...`, short keys) and clearer `401`/`403`, `404`, and `503` high-demand error messages.
-  - Increased timeout from `25s` to `45s` and set `reasoning_effort: "none"` for Gemini `2.5` models.
-  - Added `normalizeRawExtractionPayload()` in `client/src/lib/ai/extractionSchema.ts` to normalize LLM key drift (`provider` → `providerId`, `model` → `modelId` in `inferredFields`, and nullable `confidenceNotes`/`warnings`) before strict Zod validation, and surfaced failing field paths if validation rejects output.
-  - Diagnosed deprecated/overloaded models (`gemini-2.5-flash` / `gemini-2.5-flash-lite` 404 for new users, `gemini-helium` 503 high demand) and switched local `LLM_MODEL` to `gemini-flash-lite-latest` (~1.3s `200 OK` response).
+- Fixed live **AI Workload Extraction** (`POST /api/extract`) with Google Gemini: auto-appended `/openai` to `https://generativelanguage.googleapis.com/v1beta`, added placeholder key detection (`sk-...`), improved `401`/`403`/`404`/`503` error handling, raised timeout to `45s`, set `reasoning_effort: "none"` for Gemini `2.5` models, added `normalizeRawExtractionPayload()` in `client/src/lib/ai/extractionSchema.ts`, and switched local `LLM_MODEL` to `gemini-flash-lite-latest` (~1.3s `200 OK` response).
 - Updated `client/src/lib/firestore/__tests__/reports.test.ts` mock to support multi-clause `where(...)` filters. All 28 Vitest tests, ESLint, TypeScript checks, and live extraction verified working.
+
+**Learned:**
+- Turbopack bundles a browser polyfill for `node:crypto` that does not support `base64url` when a shared module is imported by a client component; Web Crypto works identically in both browsers and Node.js.
+- Firestore Security Rules are not filters—any rule requiring `resource.data.isPublic == true` rejects queries that omit `where("isPublic", "==", true)`.
+- Next.js `16.5.3` `cacheComponents` requires `await connection()` inside `<Suspense>` before reading `params` or `Date.now()` on dynamic routes.
+
+**Stuck on:**
+- Google Gemini `2.5-flash` and `2.5-flash-lite` returned `404` for new API users, and `gemini-helium` hit `503` high demand; resolved by switching to `gemini-flash-lite-latest`.
+- LLM responses occasionally used `"provider"`/`"model"` inside `inferredFields` and returned `null` for optional metadata, tripping strict Zod validation; resolved via `normalizeRawExtractionPayload()`.
+
+**Tomorrow:** Run production security/pricing/env audits, deploy and validate on Vercel, and finish remaining assignment documentation.
 
 ---
 
-### Day 5 – Production Deployment and End-to-End Validation
+## Day 5 — 2026-12-25
 
-**Date: 2026-12-25**
+**Hours worked:** 4 Hours
 
-**Completed today:**
-- **Production environment audit:** Verified all 11 keys present in gitignored `client/.env.local` (Firebase Web SDK, Google Gemini `gemini-flash-lite-latest`, Resend with `onboarding@resend.dev`). Updated `client/.env.example` with Gemini placeholders (`gemini-flash-lite-latest`, `https://generativelanguage.googleapis.com/v1beta`) and documented `onboarding@resend.dev` restriction without overwriting any real values.
-- **Security audit:** Confirmed `.gitignore` excludes `client/.env.local` and `server/.env`; confirmed `0` secret exposures (`NEXT_PUBLIC_LLM*`, `NEXT_PUBLIC_RESEND*`, API keys) and `0` `console.*` logs inside `client/src/app/api/`; ran `npm audit --omit=dev --audit-level=high` in both `client/` and `server/` (**0 vulnerabilities** in both).
-- **Live Gemini validation:** Verified multi-workload extraction against `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` using `gemini-flash-lite-latest` (**HTTP 200** in **1.91s**, returned 2 structured workloads).
-- **Deployment docs updated:** Updated `DEPLOYMENT.md` to reflect Gemini defaults, Resend testing sender restriction, and actual `firestore.rules` list restriction.
-- **Deployment status:** `vercel` CLI is not installed in this local environment; production build verified locally (`npm run build` passed for `client` Next.js `16.5.3` Turbopack and `server` `tsc`), and exact manual Vercel dashboard deployment steps are documented in `DEPLOYMENT.md` (`Root Directory: client`, Next.js preset, add all 12 env vars including `NEXT_PUBLIC_APP_URL` set to the live Vercel URL).
-- **Automated checks (2026-12-25):** `npm run lint` (0 errors, 0 warnings), `npm run typecheck` (0 errors), `npm test` (6 files, **28/28 passed**), `npm run build` (passed).
+**Shipped today:**
+- Audited all 11 environment variables in gitignored `client/.env.local`, updated `client/.env.example` with Gemini/Upstash/Resend placeholders, confirmed `0` secret exposures and `0` `console.*` logs in `client/src/app/api/`, and verified `0` high/critical production vulnerabilities (`npm audit --omit=dev --audit-level=high` in `client/` and `server/`).
+- Verified live Gemini multi-workload extraction (`gemini-flash-lite-latest`, HTTP `200 OK` in `1.91s`) and verified all 4 routes on the live deployment `https://token-trims.vercel.app/` return HTTP `200 OK` with no stale `"coming soon"` copy.
+- Implemented persistent cross-instance spend cap and rate limiting (`client/src/lib/security/sharedStore.ts`) using **Upstash Redis REST Lua scripts** (atomic `$5.00/day` micro-USD reservations, idempotent settlement/release, cross-instance rate limits, duplicate email lock, failing closed HTTP `503` in production when unconfigured) with 6 new Vitest tests (`sharedStore.test.ts`), bringing tests to **34/34 passing across 7 suites**.
+- Revalidated model pricing in `client/src/data/modelPricing.ts` (24 → **26 models** across 7 providers): added `claude-opus-5-6` and `claude-sonnet-5-6` (keeping `5-5` as legacy), verified `gemini-4-hydrogen` output pricing (`$7.50/M`), and updated `PRICING_SOURCES.md` and `MODEL_TIERS.md`.
+- Removed stale Day 1 `"coming soon"` / `"Preview · Planned"` copy from `Hero.tsx`, `FeaturesSection.tsx`, `HowItWorks.tsx`, and `Footer.tsx`.
+- Simplified results actions by removing the **Share Report** button, making **Save Report** save public `/report/[publicId]` links, and fixing `dedupKey` lookup in `saveReport.ts` so older private reports never collide with public saves.
+- Added remaining MVP compliance items: dynamic Open Graph image (`client/src/app/report/[publicId]/opengraph-image.tsx`) + Twitter/X metadata, conditional **Meterline** (`>$1,000/mo`) and honest `<$50/mo` price-drop alert callouts in `ReportDashboard.tsx`, and optional `role` + `monthlySpendBand` fields in `EmailCaptureForm.tsx`.
+- Created/updated assignment docs: `RETRO.md`, `LANDING_COPY.md`, `METRICS.md`, `GTM.md`, `UNIT_ECONOMICS.md`, renamed `CUSTOMER_FEEDBACK.md` → `CUSTOMER_CONVERSATIONS.md`, and updated `README.md`, `ARCHITECTURE.md`, `DEPLOYMENT.md`, `SECURITY.md`, and `TESTS.md`.
+- Configured `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, and `NEXT_PUBLIC_APP_URL` in Vercel.
 
-**Remaining blockers / pending tasks:**
-- Live Vercel deployment via Vercel Dashboard (no CLI/auth in local environment) and setting `NEXT_PUBLIC_APP_URL` to the deployed URL.
-- Manual browser verification across desktop, tablet, and mobile viewports against the deployed URL (including live Firestore persistence, public/expired links, and Resend email delivery).
-- Verifying a custom sending domain in Resend to lift the `onboarding@resend.dev` recipient restriction.
-- Completing the 3 genuine customer validation interviews in `CUSTOMER_FEEDBACK.md`.
+**Learned:**
+- Process-local `Map` rate limits and spend caps reset across Vercel serverless cold starts and instances; atomic Redis Lua scripts give real cross-instance enforcement without adding heavy dependencies.
+- Combining a single **Save Report** action (`isPublic: true`) with an `isPublic`-scoped deduplication query prevents intermittent `Report Unavailable` errors when old private records exist.
+- The assignment's automated first-pass review checks exact filenames (e.g., `CUSTOMER_CONVERSATIONS.md`, not `CUSTOMER_FEEDBACK.md`).
+
+**Stuck on:**
+- `CUSTOMER_CONVERSATIONS.md` still awaits 3 real 10–15 minute interviews (not fabricated per assignment rules).
+- Real screenshots, demo video recording, and Lighthouse mobile scores on the final redeployed URL are still pending.
+- Resend `onboarding@resend.dev` restricts delivery to the account owner's email until a custom domain is verified.
+
+**Tomorrow:** Record the 3 genuine customer conversations, add 3+ real screenshots and the demo video link to `README.md`, capture Lighthouse mobile scores on `https://token-trims.vercel.app/`, add the Day 6 build log entry, and submit.
