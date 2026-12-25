@@ -213,10 +213,10 @@ export function ReportDashboard({
             {!isPublicView && workloads && workloads.length > 0 && (
               <Button
                 type="button"
-                variant="outline"
+                variant="teal"
                 size="sm"
                 disabled={isSaving}
-                onClick={() => handleSaveReport(false)}
+                onClick={() => handleSaveReport(true)}
               >
                 {isSaving ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

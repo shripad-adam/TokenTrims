@@ -304,11 +304,15 @@ export async function saveReport(
     // Check for an existing non-expired report with identical inputs to avoid duplicates.
     // If Firestore rules block `list` queries, gracefully fall through to create.
     try {
-      const dupQuery = query(
-        colRef,
-        where("dedupKey", "==", dedupKey),
-        limit(1)
-      );
+      const wantPublic = Boolean(options.isPublic);
+      const dupQuery = wantPublic
+        ? query(
+            colRef,
+            where("dedupKey", "==", dedupKey),
+            where("isPublic", "==", true),
+            limit(1)
+          )
+        : query(colRef, where("dedupKey", "==", dedupKey), limit(1));
       const dupSnapshot = await getDocs(dupQuery);
 
       if (!dupSnapshot.empty) {
@@ -317,7 +321,7 @@ export async function saveReport(
         const isExpired =
           Date.parse(existingData.expiresAt) <= Date.now();
 
-        if (!isExpired) {
+        if (!isExpired && existingData.isPublic === wantPublic) {
           return {
             ok: true,
             reportId: existingData.reportId,
