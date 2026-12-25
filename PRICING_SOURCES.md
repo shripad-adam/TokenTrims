@@ -17,13 +17,15 @@
 | OpenAI | `gpt-6.1-terra` | $1.00 | $5.00 | $1.25 | $0.05 | $0.50 | $2.50 | https://openai.com/api/pricing/ | 2026-12-22 |
 | OpenAI | `gpt-6-luna` | $0.10 | $0.50 | $0.125 | $0.01 | $0.05 | $0.25 | https://openai.com/api/pricing/ | 2026-12-22 |
 | Anthropic | `claude-fable-5-2` | $8.00 | $40.00 | $10.00 | $0.20 | $4.00 | $20.00 | https://docs.anthropic.com/en/docs/about-claude/pricing | 2026-12-22 |
-| Anthropic | `claude-opus-5-5` | $4.00 | $20.00 | $5.00 | $0.20 | $2.00 | $10.00 | https://docs.anthropic.com/en/docs/about-claude/pricing | 2026-12-22 |
-| Anthropic | `claude-sonnet-5-5` | $2.00 | $10.00 | $2.50 | $0.10 | $1.00 | $5.00 | https://docs.anthropic.com/en/docs/about-claude/pricing | 2026-12-22 |
+| Anthropic | `claude-opus-5-6` | $4.00 | $20.00 | $5.00 | $0.20 | $2.00 | $10.00 | https://docs.anthropic.com/en/docs/about-claude/pricing | 2026-12-25 |
+| Anthropic | `claude-sonnet-5-6` | $2.00 | $10.00 | $2.50 | $0.10 | $1.00 | $5.00 | https://docs.anthropic.com/en/docs/about-claude/pricing | 2026-12-25 |
+| Anthropic | `claude-opus-5-5` (legacy) | $4.00 | $20.00 | $5.00 | $0.20 | $2.00 | $10.00 | https://docs.anthropic.com/en/docs/about-claude/pricing | 2026-12-22 |
+| Anthropic | `claude-sonnet-5-5` (legacy) | $2.00 | $10.00 | $2.50 | $0.10 | $1.00 | $5.00 | https://docs.anthropic.com/en/docs/about-claude/pricing | 2026-12-22 |
 | Anthropic | `claude-haiku-5-5` | $0.10 | $0.50 | $0.125 | $0.01 | $0.05 | $0.25 | https://docs.anthropic.com/en/docs/about-claude/pricing | 2026-12-22 |
 | Google Gemini | `gemini-4-carbon` | $4.00 | $20.00 | `null` (implicit) | $0.20 | $2.00 | $10.00 | https://ai.google.dev/gemini-api/docs/pricing | 2026-12-22 |
 | Google Gemini | `gemini-4-neon` | $3.00 | $15.00 | `null` (implicit) | $0.15 | $1.50 | $7.50 | https://ai.google.dev/gemini-api/docs/pricing | 2026-12-22 |
 | Google Gemini | `gemini-3.1-pro` | $2.00 | $12.00 | `null` (implicit) | $0.20 | $1.00 | $6.00 | https://ai.google.dev/gemini-api/docs/pricing | 2026-12-22 |
-| Google Gemini | `gemini-4-hydrogen` | $1.50 | `null` | `null` | $0.075 | $0.75 | `null` | https://cloud.google.com/vertex-ai/pricing | 2026-12-22 |
+| Google Gemini | `gemini-4-hydrogen` | $1.50 | $7.50 | `null` | $0.075 | $0.75 | $3.75 | https://cloud.google.com/vertex-ai/pricing | 2026-12-25 |
 | Mistral | `magistral-medium` | $2.00 | $5.00 | `null` | `null` | $1.00 | $2.50 | https://mistral.ai/pricing/ | 2026-12-22 |
 | Mistral | `mistral-large-4` | $0.70 | $2.10 | `null` | $0.07 | $0.35 | $1.05 | https://mistral.ai/pricing/ | 2026-12-22 |
 | Mistral | `mistral-5-flash` | $0.21 | $0.60 | `null` | $0.025 | $0.105 | $0.30 | https://mistral.ai/pricing/ | 2026-12-22 |

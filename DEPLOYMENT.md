@@ -32,7 +32,9 @@ Configure in **Vercel Project Settings → Environment Variables** (never commit
 | `LLM_API_BASE_URL` | **Server only** | `https://generativelanguage.googleapis.com/v1beta` (`/openai` auto-appended by route) |
 | `RESEND_API_KEY` | **Server only** | Resend API key for `/api/send-report` |
 | `RESEND_FROM_EMAIL` | **Server only** | `onboarding@resend.dev` for dev/testing; verified domain sender for unrestricted production email |
-| `NEXT_PUBLIC_APP_URL` | Production | Actual Vercel deployment URL for links inside emailed reports |
+| `UPSTASH_REDIS_REST_URL` | **Server only (Required in prod)** | Upstash Redis REST URL for shared `$5/day` spend cap, rate limits & duplicate email locks |
+| `UPSTASH_REDIS_REST_TOKEN` | **Server only (Required in prod)** | Upstash Redis REST Bearer token (fails closed HTTP `503` in prod if unset) |
+| `NEXT_PUBLIC_APP_URL` | Production | Set to `https://token-trims.vercel.app` for links inside emailed reports |
 
 ---
 

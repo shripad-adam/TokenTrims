@@ -125,8 +125,8 @@ export function Hero() {
                   <div className="mt-2 font-mono text-lg font-semibold text-white">
                     Prefix % captured
                   </div>
-                  <div className="mt-1 text-xs text-slate-400">
-                    Savings calc coming soon
+                  <div className="mt-1 text-xs text-teal-300">
+                    Provider cache rates modeled
                   </div>
                 </div>
 
@@ -138,8 +138,8 @@ export function Hero() {
                   <div className="mt-2 font-mono text-lg font-semibold text-white">
                     24h deferral %
                   </div>
-                  <div className="mt-1 text-xs text-slate-400">
-                    Cost modeling coming soon
+                  <div className="mt-1 text-xs text-teal-300">
+                    Deterministic cost engine live
                   </div>
                 </div>
               </div>
@@ -222,8 +222,8 @@ export function Hero() {
                       <BarChart3 className="h-4 w-4 text-teal-400" />
                     </div>
                     <p className="mt-2 text-xs leading-relaxed text-slate-400">
-                      Preview of the upcoming cost comparison module. Verified
-                      provider pricing will power live monthly and annual charts.
+                      Illustrative layout preview. Verified pricing across 7 providers
+                      powers live sequential monthly and annual charts on /results.
                     </p>
                   </div>
 

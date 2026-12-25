@@ -9,25 +9,25 @@ const STEPS = [
     statusVariant: "teal" as const,
     title: "Describe your AI workloads",
     description:
-      "Add each production feature with its provider, model tier, monthly request volume, token sizes, task type, quality bar, caching ratio, and batch tolerance.",
+      "Describe your app in plain English (extracted with Gemini) or enter each workload manually with provider, model, token sizes, caching, and batch signals.",
   },
   {
     number: "02",
     icon: LineChart,
-    status: "Coming next",
-    statusVariant: "secondary" as const,
+    status: "Available now",
+    statusVariant: "teal" as const,
     title: "Analyze your API costs",
     description:
-      "Once verified model pricing is wired in, TokenTrims will calculate baseline monthly and annual expenditure across every workload and provider.",
+      "After you review and confirm workloads, TokenTrims deterministically calculates baseline monthly and annual spend using verified provider rate cards.",
   },
   {
     number: "03",
     icon: Lightbulb,
-    status: "Coming next",
-    statusVariant: "secondary" as const,
-    title: "Discover optimization opportunities",
+    status: "Available now",
+    statusVariant: "teal" as const,
+    title: "Share your optimization plan",
     description:
-      "Surface ranked alternatives across right-sized models, prompt caching, 24-hour batching, and intelligent routing—without lowering required output quality.",
+      "Explore non-overlapping savings across model downgrade, caching, batching, and routing on /results, then save, share via public link, or email via Resend.",
   },
 ] as const;
 
@@ -47,7 +47,7 @@ export function HowItWorks() {
           </h2>
           <p className="mt-3 text-base leading-relaxed text-slate-600">
             A structured three-step workflow designed for engineering teams and founders.
-            Step 1 is live today in the workload analyzer.
+            All three steps are live from workload intake through shareable reports.
           </p>
         </div>
 

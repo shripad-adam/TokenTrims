@@ -14,43 +14,43 @@ const FEATURES = [
     icon: ArrowLeftRight,
     title: "Model Cost Comparison",
     description:
-      "Compare equivalent model tiers side by side across commercial APIs and hosted open-weight providers using verified rate cards.",
-    badge: "Preview · Planned",
+      "Compare equivalent model tiers side by side across 7 commercial APIs and hosted open-weight providers using verified rate cards.",
+    badge: "Available",
   },
   {
     icon: Sparkles,
     title: "Smart Model Recommendations",
     description:
-      "Match each workload's task type and quality tolerance to cost-effective alternatives without compromising critical flows.",
-    badge: "Preview · Planned",
+      "Match each workload's task type and quality tolerance to up to three cheaper verified alternatives with explicit trade-off notes.",
+    badge: "Available",
   },
   {
     icon: Repeat2,
     title: "Prompt Caching Analysis",
     description:
-      "Evaluate repeated system prompts, tool schemas, and RAG prefixes to estimate caching eligibility per workload.",
-    badge: "Preview · Planned",
+      "Estimate caching savings on repeated system prompts and RAG prefixes using provider-specific cache read and write pricing.",
+    badge: "Available",
   },
   {
     icon: Clock,
     title: "Batch Processing Savings",
     description:
-      "Quantify workloads tolerant of 24-hour turnaround windows so non-urgent jobs can move to asynchronous batch APIs.",
-    badge: "Preview · Planned",
+      "Quantify workloads tolerant of 24-hour turnaround windows using official batch pricing without double-counting caching.",
+    badge: "Available",
   },
   {
     icon: GitBranch,
     title: "Intelligent Model Routing",
     description:
-      "Identify opportunities to route simple queries to compact models while escalating complex requests to frontier tiers.",
-    badge: "Preview · Planned",
+      "Model configurable simple/complex traffic splits across remaining immediate requests to route easy queries to compact tiers.",
+    badge: "Available",
   },
   {
     icon: FileBarChart2,
     title: "Monthly Cost Reports",
     description:
-      "Generate clean, shareable optimization summaries with monthly and annual projections backed by stored report snapshots.",
-    badge: "Preview · Planned",
+      "Generate shareable optimization reports with Recharts comparisons, monthly and annual projections, and Firestore persistence.",
+    badge: "Available",
   },
 ] as const;
 
@@ -64,18 +64,18 @@ export function FeaturesSection() {
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div className="max-w-2xl">
             <p className="text-xs font-semibold uppercase tracking-wider text-teal-700">
-              Features Roadmap
+              Platform Capabilities
             </p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-[#0b1220] sm:text-4xl">
               Built for disciplined AI cost engineering
             </h2>
             <p className="mt-3 text-base leading-relaxed text-slate-600">
-              Preview the capabilities planned across TokenTrims&apos; upcoming
-              releases. On Day 1, the structured workload intake foundation is live.
+              Every optimization lever runs through a deterministic TypeScript pipeline
+              with verified pricing across 26 models and 7 providers—zero LLM math.
             </p>
           </div>
-          <Badge variant="outline" className="self-start sm:self-auto">
-            Product feature previews
+          <Badge variant="teal" className="self-start sm:self-auto">
+            Live &amp; deterministic
           </Badge>
         </div>
 
@@ -92,7 +92,7 @@ export function FeaturesSection() {
                     <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-teal-100 bg-teal-50/80 text-teal-700 transition-colors group-hover:bg-teal-600 group-hover:text-white">
                       <Icon className="h-5 w-5" />
                     </div>
-                    <Badge variant="secondary" className="text-[11px]">
+                    <Badge variant="teal" className="text-[11px]">
                       {feature.badge}
                     </Badge>
                   </div>

@@ -112,8 +112,18 @@ describe("Email Capture & Resend Integration", () => {
     expect(okRes.status).toBe(200);
     expect(sendMock).toHaveBeenCalledTimes(1);
 
-    // Duplicate blocked
-    expect(isDuplicateEmailSubmission("alex@company.com", "local-draft")).toBe(true);
+    // Duplicate submission via POST /api/send-report is blocked by SharedSecurityStore (429)
+    const dupRes = await POST(
+      new Request("http://localhost:3000/api/send-report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-forwarded-for": "1.1.1.2" },
+        body: JSON.stringify(payload),
+      })
+    );
+    expect(dupRes.status).toBe(429);
+    expect(sendMock).toHaveBeenCalledTimes(1);
+
+    // Sync helper check preserved
     recordEmailSubmission("other@company.com", "r1", 1000);
     expect(isDuplicateEmailSubmission("other@company.com", "r1", 2000)).toBe(true);
 

@@ -6,7 +6,7 @@
 
 ---
 
-## Test Suites (6 Files, 28 Tests)
+## Test Suites (7 Files, 34 Tests)
 
 ### 1. `client/src/lib/cost-engine/__tests__/costEngine.test.ts` (10 tests)
 - Current monthly input, output, and total cost calculation.
@@ -47,6 +47,14 @@
 
 ### 6. `client/src/lib/__tests__/integration.test.ts` (1 test)
 - End-to-end consistency across `calculateOptimizedCost()`, `buildReportDocument()`, `toPublicReportDTO()`, and email templates (including non-overlapping lever sum check).
+
+### 7. `client/src/lib/security/__tests__/sharedStore.test.ts` (6 tests)
+- Concurrent atomic budget reservations across 120 simultaneous requests capped at `$5.00`.
+- Reservation release on failure and actual cost settlement on success.
+- Idempotency guard against duplicate settlement or release.
+- Rate-limit enforcement across simulated serverless instances sharing one backing store.
+- Atomic duplicate email lock acquisition and release on upstream error.
+- Fail-closed `SecurityStoreUnavailableError` in `production` when Upstash Redis credentials are missing.
 
 ---
 

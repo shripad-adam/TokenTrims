@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
-import { getClientIdentifier } from "@/lib/ai/security";
+import {
+  SecurityStoreUnavailableError,
+  getClientIdentifier,
+} from "@/lib/ai/security";
 import { calculateOptimizedCost } from "@/lib/cost-engine";
 import {
-  checkEmailRateLimit,
-  isDuplicateEmailSubmission,
-  recordEmailSubmission,
+  acquireEmailDuplicateLockAsync,
+  checkEmailRateLimitAsync,
+  releaseEmailDuplicateLockAsync,
 } from "@/lib/email/rateLimit";
 import {
   buildReportEmailHtml,
@@ -58,9 +61,24 @@ export async function POST(request: Request) {
   const { name, email, companyName, reportPublicId, workloads, routingSimplePct, includeCommittedCapacity } =
     parsed.data;
 
-  // Rate limiting per client IP
+  // Rate limiting per client IP (persistent shared store in production)
   const clientId = getClientIdentifier(request.headers);
-  const rateCheck = checkEmailRateLimit(clientId);
+  let rateCheck;
+  try {
+    rateCheck = await checkEmailRateLimitAsync(clientId);
+  } catch (error) {
+    if (error instanceof SecurityStoreUnavailableError) {
+      return NextResponse.json(
+        {
+          error:
+            "Email delivery is temporarily unavailable because the shared rate-limit store is not configured on this server.",
+          code: error.code,
+        },
+        { status: 503 }
+      );
+    }
+    throw error;
+  }
   if (!rateCheck.allowed) {
     return NextResponse.json(
       {
@@ -74,9 +92,25 @@ export async function POST(request: Request) {
     );
   }
 
-  // Duplicate delivery suppression
+  // Atomic duplicate delivery suppression across concurrent serverless instances
   const reportKey = reportPublicId ?? "local-draft";
-  if (isDuplicateEmailSubmission(email, reportKey)) {
+  let acquiredLock = false;
+  try {
+    acquiredLock = await acquireEmailDuplicateLockAsync(email, reportKey);
+  } catch (error) {
+    if (error instanceof SecurityStoreUnavailableError) {
+      return NextResponse.json(
+        {
+          error:
+            "Email delivery is temporarily unavailable because the shared duplicate-protection store is not configured on this server.",
+          code: error.code,
+        },
+        { status: 503 }
+      );
+    }
+    throw error;
+  }
+  if (!acquiredLock) {
     return NextResponse.json(
       {
         error:
@@ -90,6 +124,7 @@ export async function POST(request: Request) {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const fromEmail = process.env.RESEND_FROM_EMAIL?.trim();
   if (!apiKey || apiKey.startsWith("your_") || !fromEmail || fromEmail.startsWith("your_")) {
+    await releaseEmailDuplicateLockAsync(email, reportKey).catch(() => undefined);
     return NextResponse.json(
       {
         error:
@@ -106,6 +141,7 @@ export async function POST(request: Request) {
   if (reportPublicId) {
     const lookup = await getReportByPublicId(reportPublicId);
     if (!lookup.ok) {
+      await releaseEmailDuplicateLockAsync(email, reportKey).catch(() => undefined);
       return NextResponse.json(
         { error: lookup.message, code: lookup.code },
         { status: lookup.code === "invalid_id" ? 400 : 404 }
@@ -147,6 +183,7 @@ export async function POST(request: Request) {
       appOrigin,
     };
   } else {
+    await releaseEmailDuplicateLockAsync(email, reportKey).catch(() => undefined);
     return NextResponse.json(
       {
         error: "Either a saved report link or confirmed workloads must be provided.",
@@ -167,6 +204,7 @@ export async function POST(request: Request) {
     });
 
     if (error) {
+      await releaseEmailDuplicateLockAsync(email, reportKey).catch(() => undefined);
       return NextResponse.json(
         {
           error:
@@ -177,14 +215,13 @@ export async function POST(request: Request) {
       );
     }
 
-    recordEmailSubmission(email, reportKey);
-
     return NextResponse.json({
       ok: true,
       emailId: data?.id ?? null,
       message: "Your optimization report has been sent to your email address.",
     });
   } catch {
+    await releaseEmailDuplicateLockAsync(email, reportKey).catch(() => undefined);
     return NextResponse.json(
       {
         error: "Unable to send the report email right now. Please try again later.",

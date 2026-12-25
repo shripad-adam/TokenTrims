@@ -10,13 +10,14 @@ import {
 } from "@/lib/ai/prompts";
 import {
   DAILY_SPEND_CAP_USD,
-  checkRateLimit,
+  SecurityStoreUnavailableError,
+  checkAiRateLimitAsync,
   extractJsonString,
   getClientIdentifier,
-  getDailyUsageSnapshot,
-  releaseBudgetReservation,
-  reserveDailyBudget,
-  settleBudgetReservation,
+  getDailyUsageSnapshotAsync,
+  releaseBudgetReservationAsync,
+  reserveDailyBudgetAsync,
+  settleBudgetReservationAsync,
 } from "@/lib/ai/security";
 
 const REQUEST_TIMEOUT_MS = 45_000;
@@ -50,9 +51,24 @@ export async function POST(request: Request) {
     );
   }
 
-  // 2. Per-client rate limiting
+  // 2. Per-client persistent rate limiting (fails closed in production if store missing)
   const clientId = getClientIdentifier(request.headers);
-  const rateCheck = checkRateLimit(clientId);
+  let rateCheck;
+  try {
+    rateCheck = await checkAiRateLimitAsync(clientId);
+  } catch (error) {
+    if (error instanceof SecurityStoreUnavailableError) {
+      return NextResponse.json(
+        {
+          error:
+            "AI extraction is temporarily unavailable because the shared rate-limit and spend-cap store is not configured on this server.",
+          code: error.code,
+        },
+        { status: 503 }
+      );
+    }
+    throw error;
+  }
   if (!rateCheck.allowed) {
     return NextResponse.json(
       {
@@ -96,8 +112,23 @@ export async function POST(request: Request) {
     );
   }
 
-  // 4. Atomic daily $5.00 budget reservation (prevents concurrent overshoot)
-  const budget = reserveDailyBudget();
+  // 4. Atomic daily $5.00 budget reservation (shared across serverless instances)
+  let budget;
+  try {
+    budget = await reserveDailyBudgetAsync();
+  } catch (error) {
+    if (error instanceof SecurityStoreUnavailableError) {
+      return NextResponse.json(
+        {
+          error:
+            "AI extraction is temporarily unavailable because the shared spend-cap store is not configured on this server.",
+          code: error.code,
+        },
+        { status: 503 }
+      );
+    }
+    throw error;
+  }
   if (!budget.allowed) {
     return NextResponse.json(
       {
@@ -144,7 +175,7 @@ export async function POST(request: Request) {
     });
 
     if (!response.ok) {
-      releaseBudgetReservation(budget.reservation);
+      await releaseBudgetReservationAsync(budget.reservation).catch(() => undefined);
 
       if (response.status === 429) {
         return NextResponse.json(
@@ -207,7 +238,7 @@ export async function POST(request: Request) {
     const completionTokens = completion.usage?.completion_tokens ?? 500;
     const conservativeCostUsd =
       (promptTokens * 1.0 + completionTokens * 3.0) / 1_000_000;
-    settleBudgetReservation(budget.reservation, conservativeCostUsd);
+    await settleBudgetReservationAsync(budget.reservation, conservativeCostUsd);
 
     const rawContent = completion.choices?.[0]?.message?.content;
     if (typeof rawContent !== "string" || !rawContent.trim()) {
@@ -252,18 +283,17 @@ export async function POST(request: Request) {
       );
     }
 
+    const snapshot = await getDailyUsageSnapshotAsync();
     return NextResponse.json({
       data: validatedOutput.data,
       meta: {
         providerBaseUrl: baseUrl,
         modelUsed: model,
-        dailyBudgetRemainingUsd: Number(
-          getDailyUsageSnapshot().remainingUsd.toFixed(4)
-        ),
+        dailyBudgetRemainingUsd: Number(snapshot.remainingUsd.toFixed(4)),
       },
     });
   } catch (error) {
-    releaseBudgetReservation(budget.reservation);
+    await releaseBudgetReservationAsync(budget.reservation).catch(() => undefined);
 
     if (error instanceof DOMException && error.name === "AbortError") {
       return NextResponse.json(

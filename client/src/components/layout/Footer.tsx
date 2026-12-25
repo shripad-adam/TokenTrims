@@ -69,7 +69,7 @@ export function Footer() {
 
         <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-slate-800/90 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
           <p>© 2026 TokenTrims. All rights reserved.</p>
-          <p>Day 1 Foundation Release — Pricing &amp; optimization engine coming next.</p>
+          <p>Verified pricing database · Deterministic cost optimization engine.</p>
         </div>
       </div>
     </footer>

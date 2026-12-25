@@ -1,17 +1,85 @@
+import {
+  DAILY_SPEND_CAP_USD,
+  ESTIMATED_MAX_REQUEST_COST_USD,
+  SecurityStoreUnavailableError,
+  getSharedSecurityStore,
+  getUtcDateKey,
+  type BudgetReservation as SharedBudgetReservation,
+  type BudgetReserveResult,
+  type DailyBudgetSnapshot,
+  type RateLimitResult,
+} from "@/lib/security/sharedStore";
+
 /**
  * Server-side security, rate limiting, and daily $5 LLM API spend cap controls.
  *
- * Concurrency guarantee:
- * `reserveDailyBudget` executes synchronously in the single Node.js event loop
- * before any `await`, so concurrent requests cannot race past the daily cap.
- * After the LLM call settles, `settleBudgetReservation` reconciles the actual
- * estimated cost (or releases the reservation on upstream failure).
+ * Production routes (`/api/extract`) use the `*Async` functions backed by
+ * `SharedSecurityStore` (Upstash Redis REST with atomic Lua scripts in production,
+ * failing closed with HTTP 503 if unconfigured).
  */
 
-export const DAILY_SPEND_CAP_USD = 5.0;
-export const ESTIMATED_MAX_REQUEST_COST_USD = 0.05;
+export { DAILY_SPEND_CAP_USD, ESTIMATED_MAX_REQUEST_COST_USD, SecurityStoreUnavailableError };
 export const RATE_LIMIT_MAX_REQUESTS = 10;
 export const RATE_LIMIT_WINDOW_MS = 60_000;
+
+export function getClientIdentifier(headers: Headers): string {
+  const forwarded = headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return headers.get("x-real-ip")?.trim() || "local-client";
+}
+
+// ============================================================================
+// Production async shared-store helpers (used by /api/extract)
+// ============================================================================
+
+export async function checkAiRateLimitAsync(
+  clientId: string,
+  nowMs = Date.now()
+): Promise<RateLimitResult> {
+  return getSharedSecurityStore().checkRateLimit(
+    `ai:${clientId}`,
+    RATE_LIMIT_MAX_REQUESTS,
+    RATE_LIMIT_WINDOW_MS,
+    nowMs
+  );
+}
+
+export async function reserveDailyBudgetAsync(
+  amountUsd = ESTIMATED_MAX_REQUEST_COST_USD
+): Promise<BudgetReserveResult> {
+  return getSharedSecurityStore().reserveBudget(
+    getUtcDateKey(),
+    amountUsd,
+    DAILY_SPEND_CAP_USD
+  );
+}
+
+export async function settleBudgetReservationAsync(
+  reservation: SharedBudgetReservation,
+  actualCostUsd: number
+): Promise<{ applied: boolean }> {
+  return getSharedSecurityStore().settleBudget(reservation, actualCostUsd);
+}
+
+export async function releaseBudgetReservationAsync(
+  reservation: SharedBudgetReservation
+): Promise<{ applied: boolean }> {
+  return getSharedSecurityStore().releaseBudget(reservation);
+}
+
+export async function getDailyUsageSnapshotAsync(): Promise<DailyBudgetSnapshot> {
+  return getSharedSecurityStore().getDailyBudgetSnapshot(
+    getUtcDateKey(),
+    DAILY_SPEND_CAP_USD
+  );
+}
+
+// ============================================================================
+// Synchronous unit-test/local helpers (preserved for existing test suite)
+// ============================================================================
 
 interface RateLimitBucket {
   timestamps: number[];
@@ -25,10 +93,6 @@ interface DailyUsageState {
 }
 
 const rateBuckets = new Map<string, RateLimitBucket>();
-
-function getUtcDateKey(now = new Date()): string {
-  return now.toISOString().slice(0, 10);
-}
 
 let usageState: DailyUsageState = {
   dateKey: getUtcDateKey(),
@@ -49,19 +113,7 @@ function rollDateIfNeeded() {
   }
 }
 
-export function getClientIdentifier(headers: Headers): string {
-  const forwarded = headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
-  }
-  return headers.get("x-real-ip")?.trim() || "local-client";
-}
-
-export function checkRateLimit(clientId: string, nowMs = Date.now()): {
-  allowed: boolean;
-  retryAfterSeconds: number;
-} {
+export function checkRateLimit(clientId: string, nowMs = Date.now()): RateLimitResult {
   const bucket = rateBuckets.get(clientId) ?? { timestamps: [] };
   const cutoff = nowMs - RATE_LIMIT_WINDOW_MS;
   bucket.timestamps = bucket.timestamps.filter((t) => t > cutoff);
@@ -85,6 +137,8 @@ export interface BudgetReservation {
   id: string;
   reservedUsd: number;
 }
+
+const settledIds = new Set<string>();
 
 export function reserveDailyBudget(
   amountUsd = ESTIMATED_MAX_REQUEST_COST_USD
@@ -118,6 +172,8 @@ export function settleBudgetReservation(
   reservation: BudgetReservation,
   actualCostUsd: number
 ): void {
+  if (settledIds.has(reservation.id)) return;
+  settledIds.add(reservation.id);
   rollDateIfNeeded();
   usageState.reservedUsd = Math.max(
     0,
@@ -128,6 +184,8 @@ export function settleBudgetReservation(
 }
 
 export function releaseBudgetReservation(reservation: BudgetReservation): void {
+  if (settledIds.has(reservation.id)) return;
+  settledIds.add(reservation.id);
   rollDateIfNeeded();
   usageState.reservedUsd = Math.max(
     0,
@@ -150,6 +208,7 @@ export function getDailyUsageSnapshot(): DailyUsageState & { capUsd: number; rem
 /** Test-only helper to reset in-memory limiter and budget state between tests. */
 export function __resetSecurityStateForTests(): void {
   rateBuckets.clear();
+  settledIds.clear();
   usageState = {
     dateKey: getUtcDateKey(),
     committedUsd: 0,

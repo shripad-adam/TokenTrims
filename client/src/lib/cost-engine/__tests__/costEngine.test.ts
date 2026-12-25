@@ -72,9 +72,14 @@ describe("Cost Calculation Engine", () => {
     expect(unknown.monthlyCost).toBe(0);
     expect(unknown.unavailableReason).toContain("not found");
 
-    // Gemini 4 Hydrogen has null output price because official output SKU was unverified
+    // Explicitly test an entry with null output price (unverified SKU handling)
+    const unverifiedOutputModel = {
+      ...getModelPricing("gemini-4-hydrogen")!,
+      outputPricePerM: null,
+    };
     const incomplete = calculateCurrentCost(
-      makeWorkload({ providerId: "google-gemini", modelId: "gemini-4-hydrogen" })
+      makeWorkload({ providerId: "google-gemini", modelId: "gemini-4-hydrogen" }),
+      unverifiedOutputModel
     );
     expect(incomplete.pricingAvailable).toBe(false);
     expect(incomplete.unavailableReason).toContain("output price");

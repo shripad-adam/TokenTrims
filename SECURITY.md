@@ -38,9 +38,13 @@
 
 ---
 
-## 4. AI Extraction Cost & Rate Protection (`/api/extract`)
+## 4. Persistent AI Spend Cap, Rate Limiting & Duplicate Protection
 
-- **Max input length:** 4,000 characters.
-- **Per-client rate limit:** 10 requests per 60-second sliding window.
-- **Daily LLM spend cap (`$5.00/day`):** Synchronous atomic reservation runs before `await fetch(...)` so concurrent requests cannot race past the daily cap. Reservations are released on failure/timeout and settled with conservative token-based cost on success.
-- **Strict JSON validation:** Malformed JSON or Zod schema violations are rejected (`502`) before touching UI state.
+Implemented in `client/src/lib/security/sharedStore.ts` and consumed by `/api/extract` and `/api/send-report`:
+
+- **Production backend:** Upstash Redis REST API (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`) using atomic server-side **Lua scripts** (`EVAL`) and `SET NX PX` locks—zero extra npm dependencies and safe across concurrent Vercel serverless instances.
+- **Fail-closed production rule:** If `NODE_ENV === "production"` and Upstash Redis credentials are missing or unreachable, `/api/extract` and `/api/send-report` return **HTTP `503` (`SECURITY_STORE_NOT_CONFIGURED`)** instead of silently falling back to an insecure in-memory `Map`.
+- **Daily LLM spend cap (`$5.00/day`):** Atomic reservation executed in exact integer micro-USD (`5_000_000`) before every upstream Gemini call. Reservations carry unique IDs and status (`reserved` → `settled` or `released`), making settlement/release strictly **idempotent** (duplicate settlement or release is a safe no-op).
+- **AI extraction limits:** Max 4,000-character input, 10 requests per 60-second window per client IP (`tt:rl:ai:<ip>`), strict JSON parsing + normalization + Zod validation.
+- **Email delivery limits:** 5 requests per 10-minute window per client IP (`tt:rl:email:<ip>`), atomic 5-minute duplicate lock (`tt:dup:email:<email>::<reportKey>`), released on upstream error so legitimate retries work.
+- **Local dev & tests:** Automatically uses `createInMemorySharedStore()` when `NODE_ENV !== "production"` and Upstash credentials are unset, allowing realistic cross-instance concurrency tests in Vitest.

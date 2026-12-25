@@ -2,33 +2,58 @@
 
 [![CI](https://github.com/shripad-adam/TokenTrims/actions/workflows/ci.yml/badge.svg)](https://github.com/shripad-adam/TokenTrims/actions/workflows/ci.yml)
 
-**Milestone:** Day 3 — Dashboard, Report Management, Email Integration and Quality Assurance  
-**Repository:** https://github.com/shripad-adam/TokenTrims.git
+**Live Deployment:** https://token-trims.vercel.app/  
+**GitHub Repository:** https://github.com/shripad-adam/TokenTrims  
+**Demo Video:** _[Pending — link to recorded walkthrough will be added here]_
 
-TokenTrims helps engineering teams analyze and optimize their LLM API spend using:
-1. **Plain-English AI Workload Extraction** (`/analyze` → `POST /api/extract`) with strict Zod validation, `null` unknown handling, and `"AI-inferred"` badges.
-2. **Verified Multi-Provider Pricing Database** (`OpenAI`, `Anthropic`, `Google Gemini`, `Mistral`, `DeepSeek`, `Groq`, `Together AI` — 24 models).
-3. **100% Deterministic TypeScript Cost Engine** with sequential anti-double-counting optimization.
-4. **Interactive Results Dashboard** (`/results`) with Recharts comparison & breakdown charts, per-workload table, and top-3 model alternatives comparison.
-5. **Firebase Report Storage & Public Sharing** (`/report/[publicId]`) with unpredictable IDs, deduplication, 90-day expiry, and strict Firestore rules.
-6. **Resend Email Capture & Delivery** (`POST /api/send-report`) with responsive HTML + plain-text templates, rate limiting, and duplicate protection.
-7. **Automated Testing & GitHub Actions CI/CD** (Vitest + ESLint + TypeScript + Production Build).
+TokenTrims helps engineering teams and startups analyze, optimize, and share their LLM API spend using:
+1. **Plain-English AI Workload Extraction** (`/analyze` → `POST /api/extract` via Google Gemini `gemini-flash-lite-latest`) with strict Zod validation, `null` unknown handling, and amber **AI-inferred** badges.
+2. **Verified Multi-Provider Pricing Database** (`OpenAI`, `Anthropic`, `Google Gemini`, `Mistral`, `DeepSeek`, `Groq`, `Together AI` — **26 verified models** as of `2026-12-25`).
+3. **100% Deterministic TypeScript Cost Engine** — zero LLM math, sequential 6-stage anti-double-counting pipeline (Baseline → Model Downgrade → Prompt Caching → Batch Processing → Smart Routing → optional hypothetical 20% Committed Capacity).
+4. **Interactive Results Dashboard** (`/results`) — KPI summary cards, Recharts comparison & lever breakdown charts, responsive 9-column per-workload table, and top-3 eligible model alternatives.
+5. **Firebase Report Storage & Public Sharing** (`/report/[publicId]`) — unpredictable 24-char `publicId`, SHA-256 deduplication, 90-day TTL, and strict Firestore rules.
+6. **Resend Email Delivery** (`POST /api/send-report`) — responsive HTML + plain-text email templates, header sanitization, HTML escaping, rate limiting, and atomic duplicate suppression.
+7. **Production-Safe Persistent Spend & Rate Limits** — Upstash Redis REST atomic Lua scripts (`UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`) enforcing the `$5.00/day` LLM spend cap, rate limits, and duplicate email locks across serverless instances (fails closed with HTTP `503` in production if unconfigured).
+
+---
+
+## Screenshots
+
+> Real screenshots of the running application have not yet been captured and committed to the repository.
+
+- **Landing Page (`/`):** _[Pending screenshot]_
+- **Workload Analyzer (`/analyze`):** _[Pending screenshot]_
+- **Optimization Results Dashboard (`/results`):** _[Pending screenshot]_
 
 ---
 
 ## Tech Stack
 
-- **Frontend:** Next.js `16.5.3` (App Router), React `19.3.1`, TypeScript, Tailwind CSS `4.3.3`, shadcn-style Radix UI primitives, Recharts `3.11.3`
-- **Backend / API:** Next.js App Router API routes (`/api/extract`, `/api/reports`, `/api/reports/[publicId]`, `/api/send-report`) + Express/TypeScript server workspace (`server/`)
+- **Frontend:** Next.js `16.5.3` (App Router, Turbopack), React `19.3.1`, TypeScript, Tailwind CSS `4.3.3`, Radix UI primitives, Recharts `3.11.3`
+- **Production API Routes:** Next.js App Router (`client/src/app/api/`: `/api/extract`, `/api/reports`, `/api/reports/[publicId]`, `/api/send-report`)
+- **Standalone `server/` Workspace:** Express + TypeScript scaffold containing only `GET /api/health` and planned route comments (kept from Day 1; **not** the active production API)
 - **Database:** Firebase Firestore (`firestore.rules`)
-- **Email:** Resend
-- **Testing:** Vitest `3.2.7`
-- **CI/CD:** GitHub Actions (`.github/workflows/ci.yml`)
-- **Deployment Target:** Vercel
+- **Shared Spend Cap & Rate-Limit Store:** Upstash Redis REST (atomic Lua scripts, zero extra npm deps)
+- **AI Extraction Provider:** Google Gemini (`gemini-flash-lite-latest` via OpenAI-compatible endpoint)
+- **Email Provider:** Resend (`onboarding@resend.dev` for testing; verified custom domain required for unrestricted production delivery)
+- **Testing & CI/CD:** Vitest `3.2.7` + GitHub Actions (`.github/workflows/ci.yml`)
+- **Deployment:** Vercel (`Root Directory: client`)
 
 ---
 
-## Local Setup
+## Architecture Overview
+
+```text
+Browser (/analyze, /results, /report/[publicId])
+  ├── POST /api/extract ──────► Upstash Redis (Rate Limit + Atomic $5/day Cap) ──► Google Gemini API
+  ├── POST /api/reports ──────► Server-side Cost Engine Recomputation ──────────► Firebase Firestore
+  ├── GET  /api/reports/[id] ─► Public + TTL Validation ────────────────────────► Firebase Firestore
+  └── POST /api/send-report ──► Upstash Redis (Rate Limit + Dup Lock) ──────────► Resend Email API
+```
+
+---
+
+## Local Installation & Setup
 
 ```bash
 git clone https://github.com/shripad-adam/TokenTrims.git
@@ -41,7 +66,7 @@ cp client/.env.example client/.env.local
 ### Environment Variables (`client/.env.local`)
 
 ```env
-# Firebase Web SDK (optional for local-only analysis; required for saving/sharing reports)
+# Firebase Web SDK (required for saving & sharing reports)
 NEXT_PUBLIC_FIREBASE_API_KEY=your_firebase_api_key
 NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=your_project_id.firebaseapp.com
 NEXT_PUBLIC_FIREBASE_PROJECT_ID=your_project_id
@@ -49,17 +74,21 @@ NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=your_project_id.firebasestorage.app
 NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=your_messaging_sender_id
 NEXT_PUBLIC_FIREBASE_APP_ID=your_firebase_app_id
 
-# Server-side AI Extraction (NEVER prefix with NEXT_PUBLIC_)
-LLM_API_KEY=your_llm_api_key
-LLM_MODEL=gpt-4o-mini
-LLM_API_BASE_URL=https://api.openai.com/v1
+# Server-side AI Extraction — Google Gemini (NEVER prefix with NEXT_PUBLIC_)
+LLM_API_KEY=your_gemini_api_key
+LLM_MODEL=gemini-flash-lite-latest
+LLM_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta
 
-# Server-side Resend Email Delivery (NEVER prefix with NEXT_PUBLIC_)
+# Server-side Email Delivery via Resend (NEVER prefix with NEXT_PUBLIC_)
 RESEND_API_KEY=your_resend_api_key
-RESEND_FROM_EMAIL=reports@yourdomain.com
+RESEND_FROM_EMAIL=onboarding@resend.dev
 
-# Optional canonical origin for emailed report links
-# NEXT_PUBLIC_APP_URL=https://your-deployment.vercel.app
+# Production shared spend-cap & rate-limit store (REQUIRED in production; auto in-memory in dev/test)
+UPSTASH_REDIS_REST_URL=your_upstash_redis_rest_url
+UPSTASH_REDIS_REST_TOKEN=your_upstash_redis_rest_token
+
+# Optional canonical URL for links inside emailed reports
+# NEXT_PUBLIC_APP_URL=https://token-trims.vercel.app
 ```
 
 ---
@@ -67,28 +96,40 @@ RESEND_FROM_EMAIL=reports@yourdomain.com
 ## Commands
 
 ```bash
-# Development
-npm run dev:client
-npm run dev:server
-
-# Quality checks
-npm run lint
-npm run typecheck
-npm test
-npm run build
+npm run dev:client      # Local Next.js dev server (http://localhost:3000)
+npm run lint            # ESLint (client) + tsc --noEmit (server)
+npm run typecheck       # TypeScript checks (client + server)
+npm test                # Vitest test suite
+npm run build           # Production build (client + server)
 ```
 
 ---
 
-## Documentation
+## Key Technical Trade-Offs
 
-- [`ARCHITECTURE.md`](./ARCHITECTURE.md) — System architecture & Mermaid diagram
+1. **Deterministic TypeScript math over LLM calculations:** Eliminates hallucinated dollar savings, guarantees exact reproducibility, and cuts extraction latency and token spend.
+2. **Next.js App Router APIs over separate Express deployment:** Consolidates frontend and BFF APIs onto one Vercel deployment with zero CORS overhead; leaves the Day 1 `server/` Express workspace as a clean health-check foundation.
+3. **Upstash Redis REST Lua scripts over in-memory `Map`s:** Guarantees atomic `$5.00/day` budget reservations, cross-instance rate limits, and duplicate email locks on serverless infrastructure, failing closed (`503`) if unconfigured in production.
+4. **Mutual exclusivity for Batch + Caching unless documented:** Prevents overstating savings for providers where stacking is not officially confirmed (only Anthropic and Google Gemini stack).
+5. **No mandatory login for core analysis:** Lowers onboarding friction; drafts stay in `localStorage`, and shared links use unpredictable 24-char `publicId`s with 90-day expiry.
+6. **Manual verified pricing catalog over live scraping:** Prevents brittle parsers or silent wrong rates during provider page changes; every price carries an official source URL and verification date in `PRICING_SOURCES.md`.
+
+---
+
+## Documentation Index
+
+- [`ARCHITECTURE.md`](./ARCHITECTURE.md) — System architecture, data flow & scaling to 10,000 reports/day
 - [`API_DOCUMENTATION.md`](./API_DOCUMENTATION.md) — Exact API endpoint contracts
-- [`DEPLOYMENT.md`](./DEPLOYMENT.md) — Vercel, Firebase rules & Resend setup
-- [`SECURITY.md`](./SECURITY.md) — Secret protection, Firestore rules & abuse prevention
+- [`DEPLOYMENT.md`](./DEPLOYMENT.md) — Vercel, Firebase rules, Upstash Redis & Resend setup
+- [`SECURITY.md`](./SECURITY.md) — Secret protection, Firestore rules & persistent spend/rate limits
 - [`TESTS.md`](./TESTS.md) — Automated Vitest suite overview
-- [`PROMPTS.md`](./PROMPTS.md) — AI extraction prompts & Zod validation
+- [`PROMPTS.md`](./PROMPTS.md) — AI extraction prompts & Zod normalization
 - [`MODEL_TIERS.md`](./MODEL_TIERS.md) — Task-specific quality tier matrix
-- [`PRICING_SOURCES.md`](./PRICING_SOURCES.md) — Verified official provider pricing URLs
-- [`CUSTOMER_FEEDBACK.md`](./CUSTOMER_FEEDBACK.md) — Customer interview guide & templates (pending live interviews)
-- [`BUILD_LOG.md`](./BUILD_LOG.md) — Day 1, Day 2, and Day 3 progress log
+- [`PRICING_SOURCES.md`](./PRICING_SOURCES.md) — Verified official pricing URLs (26 models)
+- [`RETRO.md`](./RETRO.md) — Engineering retrospective
+- [`LANDING_COPY.md`](./LANDING_COPY.md) — Landing page copy & FAQs
+- [`METRICS.md`](./METRICS.md) — North Star & input metrics
+- [`GTM.md`](./GTM.md) — 30-day go-to-market plan
+- [`UNIT_ECONOMICS.md`](./UNIT_ECONOMICS.md) — Hypothetical unit economics & path to $1M ARR
+- [`CUSTOMER_FEEDBACK.md`](./CUSTOMER_FEEDBACK.md) — Interview guide & pending conversation templates
+- [`BUILD_LOG.md`](./BUILD_LOG.md) — Historical development log
