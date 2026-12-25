@@ -31,7 +31,7 @@
 
 ## Social Proof
 
-> **Status:** No genuine customer testimonials or logos have been collected yet. The example layout inside the Hero preview is explicitly labeled **`Concept Preview — Sample Layout` / `Illustrative only`**. Genuine quotes will be added only after real user conversations are recorded in `CUSTOMER_FEEDBACK.md`.
+> **Status:** No genuine customer testimonials or logos have been collected yet. The example layout inside the Hero preview is explicitly labeled **`Concept Preview — Sample Layout` / `Illustrative only`**. Genuine quotes will be added only after real user conversations are recorded in `CUSTOMER_CONVERSATIONS.md`.
 
 ---
 

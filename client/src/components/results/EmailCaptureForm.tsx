@@ -31,10 +31,13 @@ export function EmailCaptureForm({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [companyName, setCompanyName] = useState("");
+  const [role, setRole] = useState("");
+  const [monthlySpendBand, setMonthlySpendBand] = useState("");
   const [fieldErrors, setFieldErrors] = useState<{
     name?: string;
     email?: string;
     companyName?: string;
+    role?: string;
   }>({});
   const [isSending, setIsSending] = useState(false);
   const [status, setStatus] = useState<{
@@ -51,6 +54,8 @@ export function EmailCaptureForm({
       name,
       email,
       companyName,
+      role,
+      monthlySpendBand: monthlySpendBand || undefined,
       reportPublicId,
       workloads,
       routingSimplePct,
@@ -58,9 +63,19 @@ export function EmailCaptureForm({
     });
 
     if (!parsed.success) {
-      const nextErrors: { name?: string; email?: string; companyName?: string } = {};
+      const nextErrors: {
+        name?: string;
+        email?: string;
+        companyName?: string;
+        role?: string;
+      } = {};
       for (const issue of parsed.error.issues) {
-        const key = issue.path[0] as "name" | "email" | "companyName" | undefined;
+        const key = issue.path[0] as
+          | "name"
+          | "email"
+          | "companyName"
+          | "role"
+          | undefined;
         if (key && !nextErrors[key]) {
           nextErrors[key] = issue.message;
         }
@@ -203,6 +218,48 @@ export function EmailCaptureForm({
                   {fieldErrors.companyName}
                 </p>
               )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="report-email-role">Role (Optional)</Label>
+              <Input
+                id="report-email-role"
+                value={role}
+                onChange={(e) => {
+                  setRole(e.target.value);
+                  if (fieldErrors.role) {
+                    setFieldErrors((prev) => ({ ...prev, role: undefined }));
+                  }
+                }}
+                placeholder="Founder / Engineering Lead"
+                aria-invalid={Boolean(fieldErrors.role)}
+              />
+              {fieldErrors.role && (
+                <p className="text-xs text-rose-600" role="alert">
+                  {fieldErrors.role}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="report-email-spend-band">
+                Monthly LLM Spend Band (Optional)
+              </Label>
+              <select
+                id="report-email-spend-band"
+                value={monthlySpendBand}
+                onChange={(e) => setMonthlySpendBand(e.target.value)}
+                className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+              >
+                <option value="">Select spend range...</option>
+                <option value="under-500">Under $500/mo</option>
+                <option value="500-2000">$500 – $2,000/mo</option>
+                <option value="2000-10000">$2,000 – $10,000/mo</option>
+                <option value="10000-50000">$10,000 – $50,000/mo</option>
+                <option value="over-50000">Over $50,000/mo</option>
+              </select>
             </div>
           </div>
 

@@ -10,11 +10,43 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getReportByPublicId } from "@/lib/firestore/getReport";
 
-export const metadata: Metadata = {
-  title: "Shared AI Cost Optimization Report | TokenTrims",
-  description:
-    "View a shared TokenTrims LLM cost optimization report built with verified provider pricing.",
-};
+export async function generateMetadata(props: {
+  params: Promise<{ publicId: string }>;
+}): Promise<Metadata> {
+  const { publicId } = await props.params;
+  const result = await getReportByPublicId(publicId);
+
+  if (!result.ok) {
+    return {
+      title: "Shared AI Cost Optimization Report | TokenTrims",
+      description:
+        "View a shared TokenTrims LLM cost optimization report built with verified provider pricing.",
+    };
+  }
+
+  const savings = result.report.annualSavings.toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: result.report.annualSavings >= 1000 ? 0 : 2,
+  });
+  const title = `Save ${savings}/yr (${result.report.savingsPercentage.toFixed(1)}%) — TokenTrims Report`;
+  const description = `Deterministic LLM optimization across ${result.report.workloadCount} workload${result.report.workloadCount === 1 ? "" : "s"} using verified provider pricing.`;
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      type: "website",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+    },
+  };
+}
 
 async function PublicReportLoader({
   params,

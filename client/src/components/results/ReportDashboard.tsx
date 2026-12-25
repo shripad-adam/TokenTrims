@@ -623,14 +623,63 @@ export function ReportDashboard({
         ))}
       </div>
 
+      {/* Conditional Savings Callout (Meterline >$1,000/mo or honest <$50/mo) */}
+      {report.monthlySavings > 1000 && (
+        <Card className="border-teal-300 bg-[#0b1220] text-white">
+          <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="max-w-xl">
+              <Badge variant="teal" className="mb-2 text-[11px]">
+                High-Savings Opportunity
+              </Badge>
+              <h2 className="text-lg font-semibold text-white">
+                You could save {formatUsd(report.annualSavings)}/year — capture even
+                more with Meterline
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                Workloads saving over $1,000/month qualify for Meterline&apos;s
+                committed-use capacity discounts and managed model-routing gateway
+                (modeled here as an illustrative 20% assumption on remaining spend).
+              </p>
+            </div>
+            <Button variant="teal" size="sm" asChild className="shrink-0">
+              <a href="#email-report-section">Book a Meterline Review</a>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {report.monthlySavings < 50 && (
+        <Card className="border-slate-200 bg-slate-50">
+          <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-[#0b1220]">
+                Your stack is already cost-efficient
+              </p>
+              <p className="mt-0.5 text-xs text-slate-600">
+                Estimated savings are under $50/month. We won&apos;t invent savings —
+                leave your email below to be notified when provider prices drop for
+                your stack.
+              </p>
+            </div>
+            {!isPublicView && (
+              <Button variant="outline" size="sm" asChild className="shrink-0">
+                <a href="#email-report-section">Price-Drop Alerts</a>
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       {/* Email Capture Section */}
       {!isPublicView && (
-        <EmailCaptureForm
-          reportPublicId={savedPublicId ?? undefined}
-          workloads={workloads}
-          routingSimplePct={routingSimplePct}
-          includeCommittedCapacity={includeCommittedCapacity}
-        />
+        <div id="email-report-section">
+          <EmailCaptureForm
+            reportPublicId={savedPublicId ?? undefined}
+            workloads={workloads}
+            routingSimplePct={routingSimplePct}
+            includeCommittedCapacity={includeCommittedCapacity}
+          />
+        </div>
       )}
 
       {/* Calculation Assumptions */}

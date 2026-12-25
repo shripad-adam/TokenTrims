@@ -131,5 +131,5 @@ npm run build           # Production build (client + server)
 - [`METRICS.md`](./METRICS.md) — North Star & input metrics
 - [`GTM.md`](./GTM.md) — 30-day go-to-market plan
 - [`UNIT_ECONOMICS.md`](./UNIT_ECONOMICS.md) — Hypothetical unit economics & path to $1M ARR
-- [`CUSTOMER_FEEDBACK.md`](./CUSTOMER_FEEDBACK.md) — Interview guide & pending conversation templates
+- [`CUSTOMER_CONVERSATIONS.md`](./CUSTOMER_CONVERSATIONS.md) — Interview guide & pending conversation templates
 - [`BUILD_LOG.md`](./BUILD_LOG.md) — Historical development log

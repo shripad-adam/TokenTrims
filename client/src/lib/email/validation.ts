@@ -20,6 +20,14 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
+export const MONTHLY_SPEND_BANDS = [
+  "under-500",
+  "500-2000",
+  "2000-10000",
+  "10000-50000",
+  "over-50000",
+] as const;
+
 export const sendReportEmailSchema = z.object({
   name: z
     .string({ message: "Please enter your name." })
@@ -38,6 +46,15 @@ export const sendReportEmailSchema = z.object({
     .max(100, "Company name must be 100 characters or fewer.")
     .optional()
     .default(""),
+  role: z
+    .string()
+    .trim()
+    .max(80, "Role must be 80 characters or fewer.")
+    .optional()
+    .default(""),
+  monthlySpendBand: z
+    .enum(MONTHLY_SPEND_BANDS)
+    .optional(),
   reportPublicId: z
     .string()
     .trim()
