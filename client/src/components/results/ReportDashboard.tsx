@@ -10,7 +10,6 @@ import {
   Info,
   Loader2,
   Plus,
-  Share2,
   TrendingDown,
 } from "lucide-react";
 import {
@@ -212,32 +211,20 @@ export function ReportDashboard({
 
           <div className="flex flex-wrap items-center gap-2.5">
             {!isPublicView && workloads && workloads.length > 0 && (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isSaving}
-                  onClick={() => handleSaveReport(false)}
-                >
-                  {isSaving ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <BookmarkPlus className="h-3.5 w-3.5" />
-                  )}
-                  Save Report
-                </Button>
-                <Button
-                  type="button"
-                  variant="teal"
-                  size="sm"
-                  disabled={isSaving}
-                  onClick={() => handleSaveReport(true)}
-                >
-                  <Share2 className="h-3.5 w-3.5" />
-                  Share Report
-                </Button>
-              </>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isSaving}
+                onClick={() => handleSaveReport(false)}
+              >
+                {isSaving ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <BookmarkPlus className="h-3.5 w-3.5" />
+                )}
+                Save Report
+              </Button>
             )}
 
             {publicUrlPath && (
