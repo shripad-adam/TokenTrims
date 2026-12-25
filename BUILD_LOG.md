@@ -103,3 +103,23 @@
   - Added `normalizeRawExtractionPayload()` in `client/src/lib/ai/extractionSchema.ts` to normalize LLM key drift (`provider` → `providerId`, `model` → `modelId` in `inferredFields`, and nullable `confidenceNotes`/`warnings`) before strict Zod validation, and surfaced failing field paths if validation rejects output.
   - Diagnosed deprecated/overloaded models (`gemini-2.5-flash` / `gemini-2.5-flash-lite` 404 for new users, `gemini-helium` 503 high demand) and switched local `LLM_MODEL` to `gemini-flash-lite-latest` (~1.3s `200 OK` response).
 - Updated `client/src/lib/firestore/__tests__/reports.test.ts` mock to support multi-clause `where(...)` filters. All 28 Vitest tests, ESLint, TypeScript checks, and live extraction verified working.
+
+---
+
+### Day 5 – Production Deployment and End-to-End Validation
+
+**Date: 2026-12-25**
+
+**Completed today:**
+- **Production environment audit:** Verified all 11 keys present in gitignored `client/.env.local` (Firebase Web SDK, Google Gemini `gemini-flash-lite-latest`, Resend with `onboarding@resend.dev`). Updated `client/.env.example` with Gemini placeholders (`gemini-flash-lite-latest`, `https://generativelanguage.googleapis.com/v1beta`) and documented `onboarding@resend.dev` restriction without overwriting any real values.
+- **Security audit:** Confirmed `.gitignore` excludes `client/.env.local` and `server/.env`; confirmed `0` secret exposures (`NEXT_PUBLIC_LLM*`, `NEXT_PUBLIC_RESEND*`, API keys) and `0` `console.*` logs inside `client/src/app/api/`; ran `npm audit --omit=dev --audit-level=high` in both `client/` and `server/` (**0 vulnerabilities** in both).
+- **Live Gemini validation:** Verified multi-workload extraction against `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` using `gemini-flash-lite-latest` (**HTTP 200** in **1.91s**, returned 2 structured workloads).
+- **Deployment docs updated:** Updated `DEPLOYMENT.md` to reflect Gemini defaults, Resend testing sender restriction, and actual `firestore.rules` list restriction.
+- **Deployment status:** `vercel` CLI is not installed in this local environment; production build verified locally (`npm run build` passed for `client` Next.js `16.5.3` Turbopack and `server` `tsc`), and exact manual Vercel dashboard deployment steps are documented in `DEPLOYMENT.md` (`Root Directory: client`, Next.js preset, add all 12 env vars including `NEXT_PUBLIC_APP_URL` set to the live Vercel URL).
+- **Automated checks (2026-12-25):** `npm run lint` (0 errors, 0 warnings), `npm run typecheck` (0 errors), `npm test` (6 files, **28/28 passed**), `npm run build` (passed).
+
+**Remaining blockers / pending tasks:**
+- Live Vercel deployment via Vercel Dashboard (no CLI/auth in local environment) and setting `NEXT_PUBLIC_APP_URL` to the deployed URL.
+- Manual browser verification across desktop, tablet, and mobile viewports against the deployed URL (including live Firestore persistence, public/expired links, and Resend email delivery).
+- Verifying a custom sending domain in Resend to lift the `onboarding@resend.dev` recipient restriction.
+- Completing the 3 genuine customer validation interviews in `CUSTOMER_FEEDBACK.md`.

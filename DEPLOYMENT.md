@@ -27,12 +27,12 @@ Configure in **Vercel Project Settings → Environment Variables** (never commit
 | `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` | Client + Server | Firebase storage bucket |
 | `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | Client + Server | Firebase sender ID |
 | `NEXT_PUBLIC_FIREBASE_APP_ID` | Client + Server | Firebase app ID |
-| `LLM_API_KEY` | **Server only** | OpenAI-compatible API key for `/api/extract` |
-| `LLM_MODEL` | **Server only** | Model ID (default: `gpt-4o-mini`) |
-| `LLM_API_BASE_URL` | **Server only** | Base URL (default: `https://api.openai.com/v1`) |
+| `LLM_API_KEY` | **Server only** | Google Gemini API key for `/api/extract` |
+| `LLM_MODEL` | **Server only** | `gemini-flash-lite-latest` (verified active model) |
+| `LLM_API_BASE_URL` | **Server only** | `https://generativelanguage.googleapis.com/v1beta` (`/openai` auto-appended by route) |
 | `RESEND_API_KEY` | **Server only** | Resend API key for `/api/send-report` |
-| `RESEND_FROM_EMAIL` | **Server only** | Verified sender address (e.g. `reports@yourdomain.com`) |
-| `NEXT_PUBLIC_APP_URL` | Optional | Canonical URL for links inside emailed reports |
+| `RESEND_FROM_EMAIL` | **Server only** | `onboarding@resend.dev` for dev/testing; verified domain sender for unrestricted production email |
+| `NEXT_PUBLIC_APP_URL` | Production | Actual Vercel deployment URL for links inside emailed reports |
 
 ---
 
@@ -44,11 +44,13 @@ Configure in **Vercel Project Settings → Environment Variables** (never commit
    ```bash
    firebase deploy --only firestore:rules
    ```
-4. Verify in Firebase Console that `reports` denies unrestricted listing (`allow list: if false`) and `leads` / `optimizationReports` remain locked down.
+4. Verify in Firebase Console that `reports` restricts `list` to `resource.data.isPublic == true && request.query.limit == 1` and `leads` / `optimizationReports` remain locked down.
 
 ---
 
 ## 4. Resend Domain & Sender Configuration
+
+> **Testing restriction:** `onboarding@resend.dev` can only send emails to the verified email address registered on your Resend account. For unrestricted delivery to any user, a verified custom domain is required.
 
 1. Create an account at https://resend.com and add your sending domain.
 2. Add the DNS records (SPF, DKIM, optional DMARC) provided by Resend.
