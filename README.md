@@ -4,7 +4,7 @@
 
 **Live Deployment:** https://token-trims.vercel.app/  
 **GitHub Repository:** https://github.com/shripad-adam/TokenTrims  
-**Demo Video:** _[Pending — link to recorded walkthrough will be added here]_
+**Demo Video:** https://drive.google.com/file/d/1X9MGGgHZvHcv9rHfchdYv7azNpJxin6F/view?usp=drive_link
 
 TokenTrims helps engineering teams and startups analyze, optimize, and share their LLM API spend using:
 1. **Plain-English AI Workload Extraction** (`/analyze` → `POST /api/extract` via Google Gemini `gemini-flash-lite-latest`) with strict Zod validation, `null` unknown handling, and amber **AI-inferred** badges.
