@@ -19,11 +19,14 @@ TokenTrims helps engineering teams and startups analyze, optimize, and share the
 
 ## Screenshots
 
-> Real screenshots of the running application have not yet been captured and committed to the repository.
+### Landing Page (`/`)
+![TokenTrims Landing Page](./docs/screenshots/landing-page.jpg)
 
-- **Landing Page (`/`):** _[Pending screenshot]_
-- **Workload Analyzer (`/analyze`):** _[Pending screenshot]_
-- **Optimization Results Dashboard (`/results`):** _[Pending screenshot]_
+### Workload Analyzer (`/analyze`)
+![TokenTrims Workload Analyzer](./docs/screenshots/analyze-workload.jpg)
+
+### Optimization Results Dashboard (`/results`)
+![TokenTrims Results Dashboard](./docs/screenshots/results-dashboard.jpg)
 
 ---
 
