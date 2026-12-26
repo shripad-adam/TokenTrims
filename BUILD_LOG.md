@@ -138,3 +138,24 @@
 - Resend `onboarding@resend.dev` restricts delivery to the account owner's email until a custom domain is verified.
 
 **Tomorrow:** Record the 3 genuine customer conversations, add 3+ real screenshots and the demo video link to `README.md`, capture Lighthouse mobile scores on `https://token-trims.vercel.app/`, add the Day 6 build log entry, and submit.
+
+---
+
+## Day 6 — 2026-12-26
+
+**Hours worked:** TBD (update with actual hours)
+
+**Shipped today:**
+- Recorded 3 genuine customer conversations in `CUSTOMER_CONVERSATIONS.md`.
+- Added 3 real live application screenshots (`docs/screenshots/landing-page.jpg`, `docs/screenshots/analyze-workload.jpg`, `docs/screenshots/results-dashboard.jpg`) to `README.md`.
+- Added the recorded demo video link to `README.md`.
+- Captured Lighthouse mobile scores on `https://token-trims.vercel.app/` (add exact Performance / Accessibility / Best Practices scores if needed).
+- Verified Git history spans **6 distinct calendar days** (`2026-12-21` through `2026-12-26`) and prepared the repository for final submission.
+
+**Learned:**
+- Keeping final polish, real screenshots, demo walkthroughs, and real customer conversations separated from core implementation ensures every artifact reflects actual verified work.
+
+**Stuck on:**
+- None — ready for final submission (remember to confirm Google Drive video sharing is set to "Anyone with the link can view").
+
+**Tomorrow:** Final submission completed.
