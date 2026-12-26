@@ -143,19 +143,20 @@
 
 ## Day 6 — 2026-12-26
 
-**Hours worked:** TBD (update with actual hours)
+**Hours worked:** 3 Hours
 
 **Shipped today:**
 - Recorded 3 genuine customer conversations in `CUSTOMER_CONVERSATIONS.md`.
 - Added 3 real live application screenshots (`docs/screenshots/landing-page.jpg`, `docs/screenshots/analyze-workload.jpg`, `docs/screenshots/results-dashboard.jpg`) to `README.md`.
 - Added the recorded demo video link to `README.md`.
-- Captured Lighthouse mobile scores on `https://token-trims.vercel.app/` (add exact Performance / Accessibility / Best Practices scores if needed).
+- Captured Lighthouse mobile scores on `https://token-trims.vercel.app/` and score is 98 (Good)
 - Verified Git history spans **6 distinct calendar days** (`2026-12-21` through `2026-12-26`) and prepared the repository for final submission.
 
 **Learned:**
 - Keeping final polish, real screenshots, demo walkthroughs, and real customer conversations separated from core implementation ensures every artifact reflects actual verified work.
 
 **Stuck on:**
-- None — ready for final submission (remember to confirm Google Drive video sharing is set to "Anyone with the link can view").
+- None 
 
-**Tomorrow:** Final submission completed.
+**Tomorrow:** 
+- None
